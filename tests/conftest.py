@@ -22,3 +22,11 @@ def bronze_schema(spark):
     spark.sql("CREATE DATABASE bronze_test")
     yield "bronze_test"
     spark.sql("DROP DATABASE bronze_test CASCADE")
+
+
+@pytest.fixture
+def silver_schema(spark):
+    """An empty silver schema, removed after the test."""
+    spark.sql("CREATE DATABASE silver_test")
+    yield "silver_test"
+    spark.sql("DROP DATABASE silver_test CASCADE")

@@ -2,6 +2,27 @@
 
 Newest entry at the top. Every PR adds one.
 
+## 17/12/2026 · P1-B Silver
+
+- Added `src/finpipe/schema.py`: the silver and quarantine schemas, and one
+  column mapping per department layout, written as dicts.
+- Added `src/finpipe/silver.py`: maps each bronze table to the silver schema,
+  trims text (non-breaking spaces too), parses dates in eight day-first or ISO
+  formats, parses money to DECIMAL(18,2) and cleans ABNs.
+- Added `src/finpipe/rules.py`: nine rules. Errors send a row to
+  `silver.contracts_quarantine` with the rule and a plain-English reason;
+  warnings (blank ABN, value under $10,000) stay on the silver row.
+- Added `notebooks/02_silver.py`. It rebuilds both silver tables and prints
+  counts per department and per rule, and stops if bronze rows don't equal
+  silver plus quarantine.
+- Pinned serverless environment 4 for both notebooks in `environment.yml`.
+- Added four fixtures, one per layout, with 33 rows covering every date and
+  money format the profile found plus the ones the code refuses. 97 new tests.
+- Added `scripts/check_silver_on_raw.py` to check the assumptions against the
+  real files on the Mac.
+- Not run on the real files or in Databricks yet. The PR lists the steps.
+- Next: Brief P1-C, gold tables and the dashboard.
+
 ## 17/12/2026 · P1-A Bronze
 
 - Added `src/finpipe/bronze.py`: reads a raw CSV with every column as a string,
@@ -28,7 +49,7 @@ Newest entry at the top. Every PR adds one.
 ## Plan
 
 - [x] P1-A · Bronze: read each raw CSV as-is, add _source_file and _loaded_at
-- [ ] P1-B · Silver: conform department layouts to one schema, quality rules,
+- [x] P1-B · Silver: conform department layouts to one schema, quality rules,
       quarantine table
 - [ ] P1-C · Gold: reporting tables + SQL dashboard
 - [ ] P1-D · Unity Catalog grants as SQL, lineage screenshots
@@ -38,6 +59,20 @@ Newest entry at the top. Every PR adds one.
 ## Lessons
 
 (newest first)
+
+### 17/12/2026 · P1-B Silver
+
+- Open source Spark 4.0 has no `try_to_date`. `to_date(try_to_timestamp(...))`
+  does the same job. ANSI mode is on by default, so a plain `cast` of bad text
+  stops the whole job; `try_cast` returns null and lets a rule explain why.
+- `from_utc_timestamp(current_timestamp(), ...)` is only right when the session
+  runs in UTC. `convert_timezone` from the session's own zone works anywhere,
+  and a test now runs it in three zones.
+- Severity has to come from the profile. A blank ABN as an error would have sent
+  three of the four departments to quarantine.
+- Matching totals don't prove each row went to one place: one row lost and
+  another written twice still add up. A fingerprint of each bronze row
+  (`_row_hash`) lets the test compare the rows themselves.
 
 ### 17/12/2026 · P1-A Bronze
 

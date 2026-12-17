@@ -1,0 +1,11 @@
+﻿Agency name,Agency address,Contract Description/Name,Award contract date,  Contract value  ,Supplier name,Supplier address,Variation to contract (Yes/No),Specific confidentiality provision used,Procurement method,Reason for Limited tender,Form of contract,Number of offers sought,Evaluation criteria and weightings,Deliverables,Contract milestones,Contract performance management
+Test Housing,1 Example St,H01 roof repairs,9/02/2018,"$3,640,884",Example Builders Pty Ltd,2 Example St,No,,Open,,,,,,,
+Test Housing,1 Example St,H02 fencing,01/07/2024,"$10,001",  Sample Fencing Pty Ltd  ,2 Example St,No,,Open,,,,,,,
+Test Housing,1 Example St,H03 small job,31/10/2024,"$9,500",Example Builders Pty Ltd,2 Example St,No,,Open,,,,,,,
+Test Housing,1 Example St,H01 roof repairs,9/02/2018,"$3,640,884",Example Builders Pty Ltd,2 Example St,No,,Open,,,,,,,
+Test Housing,1 Example St,H05 no supplier,1/07/2024,"$20,000",   ,2 Example St,No,,Open,,,,,,,
+Test Housing,1 Example St,H06 bad day,31/02/2024,"$20,000",Example Builders Pty Ltd,2 Example St,No,,Open,,,,,,,
+Test Housing,1 Example St,H07 iso date,2024-07-31,12345,Example Builders Pty Ltd,2 Example St,No,,Open,,,,,,,
+Test Housing,1 Example St,H08 future,1/01/2099,"$20,000",Example Builders Pty Ltd,2 Example St,No,,Open,,,,,,,
+Test Housing,1 Example St,H09 with time,15/03/2024 0:00,"$ 25,000.50",Example Builders Pty Ltd,2 Example St,No,,Open,,,,,,,
+Test Housing,1 Example St,H10 limited,2/03/2024,"$30,000",Example Builders Pty Ltd,2 Example St,No,,Limited,Sole supplier,,,,,,

@@ -1,0 +1,8 @@
+Contract ID,Agency name,Agency address,Contract Description/Name,Award contract date,Variation to contract (Yes/No),Contract value,Supplier name,Supplier address,Specific confidentiality provision used,Procurement method,Limited tendering reason,Form of contract,Number of offers sought,Evaluation criteria and weightings,Deliverables,Contract milestones,Contract performance management,Contract category group,Parent contract number/SOA,Commence date,Supplier ABN,Finish date
+DEC-001,Test Energy,1 Example St,G01 labour hire – stage 1,8/09/2020,No," $61,339.74 ",Example Energy Pty Ltd,4 Example St,,Open,,,,,,,,Labour hire,,,"51,824,753,556",
+DEC-002,Test Energy,1 Example St,G02 refund,9/09/2020,No,"-$49,410.28 ",Example Energy Pty Ltd,4 Example St,,Open,,,,,,,,Labour hire,,,51 824 753 556,
+DEC-003,Test Energy,1 Example St,G03 bad checksum,10/09/2020,No,"$20,000",Example Energy Pty Ltd,4 Example St,,Open,,,,,,,,Labour hire,,,"12,345,678,901",
+DEC-004,Test Energy,1 Example St,G04 short abn,11/09/2020,No,"$20,000",Example Energy Pty Ltd,4 Example St,,Open,,,,,,,,Labour hire,,,1234,
+DEC-005,Test Energy,1 Example St,G05 no abn,12/09/2020,No,"$20,000",Example Energy Pty Ltd,4 Example St,,Open,,,,,,,,Labour hire,,,,
+DEC-001,Test Energy,1 Example St,G06 same id again,13/09/2020,No,"$70,000",Example Energy Pty Ltd,4 Example St,,Open,,,,,,,,Labour hire,,,51824753556,
+DEC-007,Test Energy,1 Example St,G07 science abn,14/09/2020,No,"$20,000",Example Energy Pty Ltd,4 Example St,,Open,,,,,,,,Labour hire,,,5.18248E+10,

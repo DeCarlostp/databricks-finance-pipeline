@@ -1,0 +1,9 @@
+# Serverless environment for the notebooks in notebooks/.
+#
+# Version 4 is Python 3.12 with Databricks Connect 17 (the Spark 4.0 line),
+# the same as pyproject.toml, so local tests and Databricks run the same Spark.
+# To use it: open a notebook, then Environment (side panel) > Base environment >
+# pick this file from the Git folder > Apply. Do it once per notebook.
+# Change it here, with the pyspark pin in pyproject.toml, never only in the UI.
+environment_version: "4"
+dependencies: []

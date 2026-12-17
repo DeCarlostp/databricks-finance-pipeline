@@ -4,6 +4,8 @@
 # MAGIC Appends each new CSV in the `bronze.landing` volume to the bronze table
 # MAGIC for its department layout. Files already loaded are skipped, so it is safe
 # MAGIC to run again.
+# MAGIC
+# MAGIC Serverless environment: `environment.yml` at the repo root (version 4).
 
 # COMMAND ----------
 
