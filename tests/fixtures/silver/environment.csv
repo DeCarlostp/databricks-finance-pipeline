@@ -1,0 +1,11 @@
+﻿Description,Agency (Dept or Stat Body),Agency address,Contract description/name,Award contract date, Contract value ,Supplier name,Supplier address,Variation to contract (Yes/No),Specific confidentiality provision used,Procurement method,Reason for use of limited tendering,Form of contract,Number of offers sought,Evaluation criteria and weightings,Deliverables,Contract milestones,Contract performance management,Contract reference number,Contract category group,Parent contract number/SOA,Variation comments,Commence date,Supplier ABN,Finish date
+,DETSI,1 Example St,E01 survey,31/7/2024,"$432,571",Example Consulting Pty Ltd,3 Example St,,,Selective,,,,,,,,,Consulting,,,,,
+,DETSI,1 Example St,E02 reef study,1/8/2024," $1,666,152.52 ",Example Consulting Pty Ltd,3 Example St,,,Selective,,,,,,,,,Consulting,,,,,
+,DETSI,1 Example St,E03 credit note,2/8/2024,"-$12,000.00 ",Example Consulting Pty Ltd,3 Example St,,,Selective,,,,,,,,,Consulting,,,,,
+,DETSI,1 Example St,E04 nothing,3/8/2024,$0,Example Consulting Pty Ltd,3 Example St,,,Selective,,,,,,,,,Consulting,,,,,
+,DETSI,1 Example St,E05 tbc,4/8/2024,TBC,Example Consulting Pty Ltd,3 Example St,,,Selective,,,,,,,,,Consulting,,,,,
+,DETSI,1 Example St,E06 text month,31-Jul-2024,"$15,000",Example Consulting Pty Ltd,3 Example St,,,Selective,,,,,,,,,Consulting,,,,,
+,DETSI,1 Example St,E07 bracketed,5/8/2024,"(1,500.00)",Example Consulting Pty Ltd,3 Example St,,,Selective,,,,,,,,,Consulting,,,,,
+,DETSI,1 Example St,E08 two problems,6/8/2024,TBC,,3 Example St,,,Selective,,,,,,,,,Consulting,,,,,
+,DETSI,1 Example St,E09 blank value,7/8/2024,,Example Consulting Pty Ltd,3 Example St,,,Selective,,,,,,,,,Consulting,,,,,
+,DETSI,1 Example St,  E10 padded  ,31 July 2024,"AUD 11,000",Example Consulting Pty Ltd,3 Example St,,,Selective,Urgency,,,,,,,,Consulting,,,,,

@@ -82,3 +82,75 @@ under two names is loaded twice. The check also assumes one load at a time.
 Databricks serverless environment 4 uses Python 3.12 and Databricks Connect 17,
 which is the Spark 4.0 line. Newer environments exist, but code that runs on 4.0
 should also run on them.
+
+## Silver (P1-B)
+
+### Why a mapping per layout
+
+Each department layout has its own dict in `src/finpipe/schema.py`, saying which
+bronze column feeds each silver column, or `None` when the department doesn't
+publish it. A new layout needs one more dict and one fixture. The parsing code
+stays as it is.
+
+Parsing is shared. Dates, money and ABNs go through the same functions whatever
+the layout, because the profile showed the formats overlap: every department
+writes day/month/year and dollar amounts with commas. A per-layout date format
+would break the first time a department changed how it wrote one row.
+
+A test checks every mapping against `LAYOUTS` in `bronze.py`, so a renamed
+bronze column fails CI instead of turning into a column of nulls.
+
+### Why quarantine instead of dropping
+
+Nobody can see a dropped row. If a total looks low, you can't tell whether there
+were fewer contracts or the pipeline threw some away. Every bronze row ends up
+in exactly one of `silver.contracts` or `silver.contracts_quarantine`, and the
+notebook stops if the counts don't add up.
+
+A quarantined row keeps the rule that sent it there, a reason in plain English,
+every other issue found, and the bronze row as published (`_bronze_row`, as
+JSON). Someone can read the reason, fix the source or the rule, and rerun
+silver. Silver is rebuilt from bronze each time, so nothing has to be patched by
+hand.
+
+Duplicates are only looked for among rows with no errors. Otherwise a broken
+copy loaded first could push a good copy into quarantine and leave nothing in
+silver.
+
+### Why a blank ABN is a warning
+
+Housing has no ABN column, and Environment and Police leave it empty on every
+row. If a blank ABN were an error, three of the four departments would go to
+quarantine and silver would hold only Energy. A blank ABN means information is
+missing, not that the contract is wrong. The row stays in silver with a
+`missing_abn` warning, so gold can report how many contracts can't be matched on
+ABN.
+
+An ABN that is there but fails the ATO's 11-digit checksum is different: it is
+wrong, and anything joined on it would be wrong too. That is an error.
+
+A value under $10,000 is a warning too. The contract is real; it just may not
+have needed disclosing.
+
+### Why some formats are refused rather than guessed
+
+A two-digit year (`1/2/24`), a month-first date, an Excel serial number, money
+with more than two decimals or commas in odd places all go to quarantine. Each
+could be read more than one way, and a wrong guess would look exactly like good
+data. `scripts/check_silver_on_raw.py` lists every value that fails to parse, so
+if the real files use one of these formats it can be added on purpose with a
+test.
+
+### Why the future-date check uses Brisbane time
+
+Serverless sessions run in UTC. Between midnight and 10am in Brisbane, UTC is
+still on the day before, so a contract awarded today would look like it's in the
+future. `brisbane_today()` takes the date in Queensland whatever the session's
+time zone.
+
+### Why the serverless environment is pinned in a file
+
+`environment.yml` sets serverless environment version 4, which is Spark 4.0, the
+same line as the `pyspark` pin in `pyproject.toml`. Without it the notebooks run
+on the workspace default, and a Databricks upgrade could change how dates parse
+with no change in the repo. A test keeps the two pins together.
