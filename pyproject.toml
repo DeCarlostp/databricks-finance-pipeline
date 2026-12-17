@@ -1,0 +1,30 @@
+[project]
+name = "finpipe"
+version = "0.1.0"
+description = "Bronze / silver / gold pipeline for Queensland Government contract disclosure data"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+# Spark 4.0 matches Databricks serverless environment 4 (Databricks Connect 17).
+dependencies = ["pyspark>=4.0,<4.1"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/finpipe"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+# Databricks notebooks rely on globals such as `spark` and `dbutils`.
+builtins = ["spark", "dbutils"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
