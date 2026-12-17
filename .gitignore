@@ -1,0 +1,9 @@
+data/raw/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+spark-warehouse/
+metastore_db/
+*.log
+.DS_Store
