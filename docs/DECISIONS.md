@@ -155,8 +155,24 @@ them, or sending them to quarantine, would make every total too high. They stay
 in silver with `is_variation_or_credit = true`, and gold reports net totals,
 which add them in.
 
-A value of exactly $0 is still an error. A disclosed contract worth nothing is
-more likely a placeholder or a typo than a real contract.
+A value of exactly $0 is a warning, not an error. See the next section.
+
+### Why a $0 value is a warning
+
+At first a $0 value was an error, on the guess that it was a placeholder or a
+typo. Running silver on the real files showed 84 rows at $0, all from
+Environment. In 83 of them the description says "Establishment of a Standing
+Offer Arrangement (SOA)" or ends in "SOA". A standing offer arrangement sets up
+a panel of suppliers, and the spending happens later through separate orders,
+so $0 is the value the department publishes for it.
+
+These rows now stay in silver with a `value_not_stated` warning and with
+`is_value_not_stated = true`. Gold will leave them out of averages and value
+bands, where a $0 would drag the numbers down.
+
+The one $0 row that doesn't mention a standing offer (Environment, "Scientific
+Modelling Activity Data Incident", 27/09/2024) gets the same warning. The PR
+lists it so someone can check it against the source.
 
 ### What counts as a duplicate, and what is a variation
 

@@ -139,6 +139,9 @@ CONTRACTS = StructType(
         StructField("is_variation_or_credit", BooleanType()),
         # The contract ID has more than one value or award date in silver.
         StructField("is_variation", BooleanType()),
+        # The value is $0: usually a standing offer arrangement, with spending
+        # through later orders. Gold leaves these out of averages and bands.
+        StructField("is_value_not_stated", BooleanType()),
         StructField("quality_warnings", ArrayType(ISSUE)),
         StructField("_source_file", StringType()),
         StructField("_loaded_at", TimestampType()),
@@ -147,7 +150,12 @@ CONTRACTS = StructType(
 )
 
 # Set only on rows that pass, so not in quarantine.
-_SILVER_ONLY = ("is_variation_or_credit", "is_variation", "quality_warnings")
+_SILVER_ONLY = (
+    "is_variation_or_credit",
+    "is_variation",
+    "is_value_not_stated",
+    "quality_warnings",
+)
 
 # workspace.silver.contracts_quarantine: the same columns (parsed where
 # possible), the first error that sent the row here, every issue found, and the

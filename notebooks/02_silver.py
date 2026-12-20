@@ -69,14 +69,15 @@ if not mismatched.isEmpty():
 
 # COMMAND ----------
 
-# Rows kept in silver with a negative value, or whose contract ID has more
-# than one value or date.
+# Rows kept in silver with a negative value, a $0 value, or a contract ID with
+# more than one value or date.
 (
     spark.table(f"{silver}.contracts")
     .groupBy("department")
     .agg(
         F.sum(F.col("is_variation_or_credit").cast("int")).alias("credits"),
         F.sum(F.col("is_variation").cast("int")).alias("variations"),
+        F.sum(F.col("is_value_not_stated").cast("int")).alias("value_not_stated"),
     )
     .orderBy("department")
     .show(truncate=False)

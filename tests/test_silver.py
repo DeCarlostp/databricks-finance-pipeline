@@ -155,7 +155,7 @@ EXPECTED = {
     "E01 survey": [("silver", [])],
     "E02 reef study": [("silver", [])],
     "E03 credit note": [("silver", [])],
-    "E04 nothing": [("quarantine", "value_is_zero")],
+    "E04 nothing": [("silver", ["value_not_stated"])],
     "E05 tbc": [("quarantine", "value_not_parsed")],
     "E06 text month": [("silver", [])],
     "E07 bracketed": [("silver", [])],
@@ -275,6 +275,13 @@ def test_contract_ids_with_two_versions_are_flagged_as_variations(built):
     assert variations == {"G01 labour hire – stage 1", "G06 same id again"}
 
 
+def test_zero_values_stay_in_silver_flagged(built):
+    rows = {r["description"]: r for r in built.contracts.collect()}
+    not_stated = {d for d, r in rows.items() if r["is_value_not_stated"]}
+    assert not_stated == {"E04 nothing"}
+    assert rows["E04 nothing"]["contract_value"] == Decimal("0.00")
+
+
 def test_quarantine_keeps_the_reason_and_the_published_row(built):
     rows = {r["description"]: r for r in built.quarantine.collect()}
     two = rows["E08 two problems"]
@@ -318,7 +325,7 @@ def test_rebuilding_replaces_silver(spark, loaded, built, silver_schema):
     }
     assert counts == {
         "Energy": (9, 5, 4),
-        "Environment": (10, 6, 4),
+        "Environment": (10, 7, 3),
         "Housing": (10, 6, 4),
         "Police": (6, 2, 4),
     }
@@ -397,4 +404,4 @@ def test_blank_abn_warns_only_in_a_file_that_has_some_abns(
     assert set(by_file["environment.csv"]) == {False}
     # E01 now has an ABN; every other silver row in that file is blank.
     later_rows = by_file["environment%202025.csv"]
-    assert later_rows.count(False) == 1 and later_rows.count(True) == 5
+    assert later_rows.count(False) == 1 and later_rows.count(True) == 6

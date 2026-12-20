@@ -102,10 +102,10 @@ def test_value_not_parsed(spark):
     assert "blank" in got[2]
 
 
-def test_value_is_zero(spark):
+def test_value_not_stated(spark):
     got = reasons(
         spark,
-        rules.value_is_zero(),
+        rules.value_not_stated(),
         [
             ("$1", Decimal("1")),
             ("$0", Decimal("0")),
@@ -115,10 +115,25 @@ def test_value_is_zero(spark):
         VALUES,
     )
     assert got[1] == (
-        "The contract value '$0' is zero. A disclosed contract should be worth "
-        "more than $0."
+        "The contract value is $0, which usually means a standing offer "
+        "arrangement whose spending happens later through separate orders."
     )
-    assert [got[0], got[2], got[3]] == [None, None, None]  # negative is not an error
+    assert [got[0], got[2], got[3]] == [None, None, None]  # negative is not warned
+
+
+def test_value_not_stated_is_a_warning():
+    severity = {r.name: r.severity for r in rules.row_rules(F.current_date())}
+    assert severity["value_not_stated"] == rules.WARNING
+    assert "value_is_zero" not in severity
+
+
+def test_is_value_not_stated(spark):
+    df = spark.createDataFrame(
+        [(Decimal("0"),), (Decimal("1"),), (Decimal("-1"),), (None,)],
+        "contract_value decimal(18,2)",
+    )
+    got = [r[0] for r in df.select(rules.is_value_not_stated()).collect()]
+    assert got == [True, False, False, False]
 
 
 def test_is_variation_or_credit(spark):
@@ -137,7 +152,7 @@ def test_value_below_threshold(spark):
         [
             ("$9,999.99", Decimal("9999.99")),
             ("$10,000", Decimal("10000")),
-            ("$0", Decimal("0")),  # value_is_zero covers this
+            ("$0", Decimal("0")),  # value_not_stated covers this
         ],
         VALUES,
     )

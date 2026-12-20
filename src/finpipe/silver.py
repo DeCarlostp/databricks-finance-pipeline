@@ -199,6 +199,7 @@ def check(parsed: DataFrame, as_of: dt.date | None = None) -> Silver:
         passed.withColumnRenamed("quality_issues", "quality_warnings")
         .withColumn("is_variation_or_credit", rules.is_variation_or_credit())
         .withColumn("is_variation", rules.is_variation())
+        .withColumn("is_value_not_stated", rules.is_value_not_stated())
     )
     return Silver(
         contracts=contracts.select(*CONTRACTS.fieldNames()),

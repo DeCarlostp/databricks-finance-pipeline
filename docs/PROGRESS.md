@@ -2,6 +2,18 @@
 
 Newest entry at the top. Every PR adds one.
 
+## 21/12/2026 · P1-B Silver: $0 contracts
+
+- `value_is_zero` is now a warning called `value_not_stated`, so a $0 row stays
+  in silver instead of going to quarantine. Running silver on the real files
+  showed all 84 rows at $0 are from Environment, and 83 of them describe a
+  standing offer arrangement (SOA).
+- Added the silver column `is_value_not_stated`, true when the value is $0, so
+  gold can leave these rows out of averages and value bands. The silver
+  notebook and `scripts/check_silver_on_raw.py` now count it per department.
+- On the real files: silver 8191 rows, quarantine 388 (was 8107 and 472).
+- Next: check the one $0 row without SOA wording, then Brief P1-C, gold.
+
 ## 17/12/2026 · P1-B Silver
 
 - Added `src/finpipe/schema.py`: the silver and quarantine schemas, and one
@@ -66,6 +78,13 @@ Newest entry at the top. Every PR adds one.
 ## Lessons
 
 (newest first)
+
+### 21/12/2026 · P1-B Silver: $0 contracts
+
+- A value that looks wrong can be how the publisher records something. $0
+  looked like a typo, but in the real files it marks a standing offer
+  arrangement, where the money is spent later through separate orders. Before
+  making a rule an error, profile the rows it would quarantine and read a few.
 
 ### 17/12/2026 · P1-B Silver
 

@@ -9,8 +9,9 @@ supplier_name, raw_supplier_abn, supplier_abn, _abn_published,
 raw_contract_value, contract_value, raw_award_date, award_date, and for the
 duplicate and variation checks every column in ``BUSINESS_FIELDS``.
 
-``is_variation_or_credit`` and ``is_variation`` are not rules: they flag rows
-that stay in silver, so gold can report net totals and contract histories.
+``is_variation_or_credit``, ``is_variation`` and ``is_value_not_stated`` are
+not rules: they flag rows that stay in silver, so gold can report net totals
+and contract histories and leave $0 rows out of averages.
 """
 
 from dataclasses import dataclass
@@ -94,16 +95,23 @@ def value_not_parsed() -> Column:
     )
 
 
-def value_is_zero() -> Column:
-    """Zero is an error. A negative value is a variation or credit, not an error."""
+def value_not_stated() -> Column:
+    """A warning. $0 is how departments publish a standing offer arrangement.
+
+    A negative value is a variation or credit, and gets no warning.
+    """
     return F.when(
         F.col("contract_value") == 0,
-        F.format_string(
-            "The contract value '%s' is zero. A disclosed contract should be worth "
-            "more than $0.",
-            F.col("raw_contract_value"),
+        F.lit(
+            "The contract value is $0, which usually means a standing offer "
+            "arrangement whose spending happens later through separate orders."
         ),
     )
+
+
+def is_value_not_stated() -> Column:
+    """True when the value is $0, so gold can leave the row out of averages."""
+    return F.coalesce(F.col("contract_value") == 0, F.lit(False))
 
 
 def value_below_threshold() -> Column:
@@ -193,10 +201,10 @@ def row_rules(as_of: Column) -> list[Rule]:
         Rule("missing_supplier_name", ERROR, missing_supplier_name()),
         Rule("invalid_abn", ERROR, invalid_abn()),
         Rule("value_not_parsed", ERROR, value_not_parsed()),
-        Rule("value_is_zero", ERROR, value_is_zero()),
         Rule("date_not_parsed", ERROR, date_not_parsed()),
         Rule("date_in_future", ERROR, date_in_future(as_of)),
         Rule("missing_abn", WARNING, missing_abn()),
+        Rule("value_not_stated", WARNING, value_not_stated()),
         Rule("value_below_threshold", WARNING, value_below_threshold()),
     ]
 

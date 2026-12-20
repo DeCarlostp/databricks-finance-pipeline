@@ -104,7 +104,7 @@ def main() -> None:
         zero = sum(1 for r in rows if r["contract_value"] == 0)
         print(
             f"  negative values (kept, flagged is_variation_or_credit): {negative}; "
-            f"zero values (quarantined): {zero}"
+            f"zero values (kept, warned value_not_stated): {zero}"
         )
 
         print("A4. Contract IDs")
@@ -173,6 +173,7 @@ def main() -> None:
     built.contracts.groupBy("department").agg(
         F.sum(F.col("is_variation_or_credit").cast("int")).alias("credits"),
         F.sum(F.col("is_variation").cast("int")).alias("variations"),
+        F.sum(F.col("is_value_not_stated").cast("int")).alias("value_not_stated"),
     ).orderBy("department").show(truncate=False)
     print("Warnings kept in silver:")
     built.contracts.select(
