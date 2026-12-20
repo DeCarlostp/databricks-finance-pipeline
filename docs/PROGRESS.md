@@ -2,6 +2,46 @@
 
 Newest entry at the top. Every PR adds one.
 
+## 21/12/2026 · P1-B Silver: $0 contracts
+
+- `value_is_zero` is now a warning called `value_not_stated`, so a $0 row stays
+  in silver instead of going to quarantine. Running silver on the real files
+  showed all 84 rows at $0 are from Environment, and 83 of them describe a
+  standing offer arrangement (SOA).
+- Added the silver column `is_value_not_stated`, true when the value is $0, so
+  gold can leave these rows out of averages and value bands. The silver
+  notebook and `scripts/check_silver_on_raw.py` now count it per department.
+- On the real files: silver 8191 rows, quarantine 388 (was 8107 and 472).
+- Next: check the one $0 row without SOA wording, then Brief P1-C, gold.
+
+## 17/12/2026 · P1-B Silver
+
+- Added `src/finpipe/schema.py`: the silver and quarantine schemas, and one
+  column mapping per department layout, written as dicts.
+- Added `src/finpipe/silver.py`: maps each bronze table to the silver schema,
+  trims text (non-breaking spaces too), parses dates in eight day-first or ISO
+  formats, parses money to DECIMAL(18,2) and cleans ABNs.
+- Added `src/finpipe/rules.py`: nine rules. Errors send a row to
+  `silver.contracts_quarantine` with the rule and a plain-English reason;
+  warnings (blank ABN, value under $10,000) stay on the silver row.
+- After review: negative values stay in silver with `is_variation_or_credit`
+  (zero is still an error). A duplicate now needs every business field to
+  match; the same contract ID with another value or date stays in silver with
+  `is_variation`. `missing_abn` only warns for a source file that publishes
+  ABNs: one with an ABN column and at least one value in it. Housing (no
+  column) and Environment and Police (always blank) are recorded once in
+  DECISIONS.md instead.
+- Added `notebooks/02_silver.py`. It rebuilds both silver tables and prints
+  counts per department and per rule, and stops if bronze rows don't equal
+  silver plus quarantine.
+- Pinned serverless environment 4 for both notebooks in `environment.yml`.
+- Added four fixtures, one per layout, with 35 rows covering every date and
+  money format the profile found plus the ones the code refuses. 103 new tests.
+- Added `scripts/check_silver_on_raw.py` to check the assumptions against the
+  real files on the Mac.
+- Not run on the real files or in Databricks yet. The PR lists the steps.
+- Next: Brief P1-C, gold tables and the dashboard.
+
 ## 17/12/2026 · P1-A Bronze
 
 - Added `src/finpipe/bronze.py`: reads a raw CSV with every column as a string,
@@ -28,7 +68,7 @@ Newest entry at the top. Every PR adds one.
 ## Plan
 
 - [x] P1-A · Bronze: read each raw CSV as-is, add _source_file and _loaded_at
-- [ ] P1-B · Silver: conform department layouts to one schema, quality rules,
+- [x] P1-B · Silver: conform department layouts to one schema, quality rules,
       quarantine table
 - [ ] P1-C · Gold: reporting tables + SQL dashboard
 - [ ] P1-D · Unity Catalog grants as SQL, lineage screenshots
@@ -38,6 +78,34 @@ Newest entry at the top. Every PR adds one.
 ## Lessons
 
 (newest first)
+
+### 21/12/2026 · P1-B Silver: $0 contracts
+
+- A value that looks wrong can be how the publisher records something. $0
+  looked like a typo, but in the real files it marks a standing offer
+  arrangement, where the money is spent later through separate orders. Before
+  making a rule an error, profile the rows it would quarantine and read a few.
+
+### 17/12/2026 · P1-B Silver
+
+- Open source Spark 4.0 has no `try_to_date`. `to_date(try_to_timestamp(...))`
+  does the same job. ANSI mode is on by default, so a plain `cast` of bad text
+  stops the whole job; `try_cast` returns null and lets a rule explain why.
+- `from_utc_timestamp(current_timestamp(), ...)` is only right when the session
+  runs in UTC. `convert_timezone` from the session's own zone works anywhere,
+  and a test now runs it in three zones.
+- Severity has to come from the profile. A blank ABN as an error would have sent
+  three of the four departments to quarantine.
+- Some values that look wrong carry meaning. A negative contract value is a
+  credit or a reduced variation, and quarantining it would overstate every
+  total. A repeated contract ID can be a contract that changed, not a copy, so
+  only rows that match on every field count as duplicates.
+- A warning that fires on every row from a source says something about the
+  source, not the rows. Writing it down once per source keeps the row warnings
+  for the blanks that need a look.
+- Matching totals don't prove each row went to one place: one row lost and
+  another written twice still add up. A fingerprint of each bronze row
+  (`_row_hash`) lets the test compare the rows themselves.
 
 ### 17/12/2026 · P1-A Bronze
 
