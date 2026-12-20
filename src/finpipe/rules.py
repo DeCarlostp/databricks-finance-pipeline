@@ -72,17 +72,15 @@ def invalid_abn() -> Column:
 
 
 def missing_abn() -> Column:
-    """Only for layouts that have an ABN column.
+    """Only for sources that publish ABNs (``_abn_published``).
 
-    A department that doesn't publish ABNs at all is recorded once in
-    docs/DECISIONS.md instead of warning on every one of its rows.
+    A source with no ABN column, or with one that is blank on every row,
+    publishes no ABNs. That is recorded once per source in docs/DECISIONS.md
+    instead of a warning on every row. See ``finpipe.silver.abn_published_by_source``.
     """
     return F.when(
         F.col("_abn_published") & F.col("raw_supplier_abn").isNull(),
-        F.lit(
-            "The supplier ABN is blank, though this department's report has an "
-            "ABN column."
-        ),
+        F.lit("The supplier ABN is blank, though other rows in this file have one."),
     )
 
 

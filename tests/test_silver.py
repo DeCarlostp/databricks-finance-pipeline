@@ -1,9 +1,11 @@
+import csv
 import datetime as dt
 from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from pyspark.sql import functions as F
 
 from finpipe import silver
 from finpipe.bronze import LAYOUTS, load_file, read_bronze
@@ -136,8 +138,9 @@ def test_clean_abn(spark, text, expected):
 
 # Description -> where each fixture row should end up. For silver rows, the
 # warnings; for quarantine rows, the rule that sent them there.
-# Housing has no ABN column, so its rows get no missing_abn warning. The other
-# layouts have the column, so a blank ABN is a warning.
+# Only Energy's file has some ABNs filled, so only its blank ABNs get a warning.
+# Housing has no ABN column, and the Environment and Police files leave theirs
+# blank on every row: those sources publish no ABNs, so no per-row warning.
 A = ["missing_abn"]
 EXPECTED = {
     "H01 roof repairs": [("silver", []), ("quarantine", "duplicate_contract")],
@@ -149,18 +152,18 @@ EXPECTED = {
     "H08 future": [("quarantine", "date_in_future")],
     "H09 with time": [("silver", [])],
     "H10 limited": [("silver", [])],
-    "E01 survey": [("silver", A)],
-    "E02 reef study": [("silver", A)],
-    "E03 credit note": [("silver", A)],
+    "E01 survey": [("silver", [])],
+    "E02 reef study": [("silver", [])],
+    "E03 credit note": [("silver", [])],
     "E04 nothing": [("quarantine", "value_is_zero")],
     "E05 tbc": [("quarantine", "value_not_parsed")],
-    "E06 text month": [("silver", A)],
-    "E07 bracketed": [("silver", A)],
+    "E06 text month": [("silver", [])],
+    "E07 bracketed": [("silver", [])],
     "E08 two problems": [("quarantine", "missing_supplier_name")],
     "E09 blank value": [("quarantine", "value_not_parsed")],
-    "E10 padded": [("silver", A)],
-    "P01 RADIO PARTS": [("silver", A)],
-    "P02 REVIEW": [("silver", A)],
+    "E10 padded": [("silver", [])],
+    "P01 RADIO PARTS": [("silver", [])],
+    "P02 REVIEW": [("silver", [])],
     "P03 BAD COMMAS": [("quarantine", "value_not_parsed")],
     "P04 NO DATE": [("quarantine", "date_not_parsed")],
     "P05 TWO YEAR DIGITS": [("quarantine", "date_not_parsed")],
@@ -279,7 +282,6 @@ def test_quarantine_keeps_the_reason_and_the_published_row(built):
     assert [i["rule"] for i in two["quality_issues"]] == [
         "missing_supplier_name",
         "value_not_parsed",
-        "missing_abn",
     ]
     assert two["raw_contract_value"] == "TBC"
     assert '"contract_value":"TBC"' in two["_bronze_row"]
@@ -332,3 +334,67 @@ def test_brisbane_today_ignores_the_session_time_zone(spark, zone):
         spark.conf.set("spark.sql.session.timeZone", before)
     brisbane = dt.timezone(dt.timedelta(hours=10))  # no daylight saving in QLD
     assert got == dt.datetime.now(brisbane).date()
+
+
+def test_abn_published_by_source(spark):
+    rows = [
+        # A file with some ABNs filled publishes ABNs.
+        ("contracts_energy", "/v/a.csv", "51824753556", True),
+        ("contracts_energy", "/v/a.csv", None, True),
+        # Same layout, a file blank on every row: not published.
+        ("contracts_energy", "/v/b.csv", None, True),
+        ("contracts_energy", "/v/b.csv", None, True),
+        # No ABN column at all.
+        ("contracts_housing", "/v/h.csv", None, False),
+    ]
+    df = spark.createDataFrame(
+        rows,
+        "_bronze_table string, _source_file string, raw_supplier_abn string, "
+        "_abn_published boolean",
+    )
+    got = [
+        (r["_source_file"], r["p"])
+        for r in df.select(
+            "_source_file", silver.abn_published_by_source().alias("p")
+        ).collect()
+    ]
+    assert sorted(got) == [
+        ("/v/a.csv", True),
+        ("/v/a.csv", True),
+        ("/v/b.csv", False),
+        ("/v/b.csv", False),
+        ("/v/h.csv", False),
+    ]
+
+
+def test_blank_abn_warns_only_in_a_file_that_has_some_abns(
+    spark, bronze_schema, tmp_path
+):
+    """Two Environment files: one all blank, one with a single ABN filled."""
+    original = FIXTURES / "environment.csv"
+    text = original.read_text(encoding="utf-8-sig").splitlines(keepends=True)
+    records = list(csv.reader(text))
+    abn = records[0].index("Supplier ABN")
+    description = records[0].index("Contract description/name")
+    for record in records[1:]:
+        record[description] += " 2025"  # so they aren't duplicates of the first file
+    records[1][abn] = "51 824 753 556"  # E01 survey
+    later = tmp_path / "environment 2025.csv"
+    with later.open("w", encoding="utf-8", newline="") as out:
+        csv.writer(out, lineterminator="\r\n").writerows(records)
+
+    load_file(spark, original, bronze_schema)
+    load_file(spark, later, bronze_schema)
+    built = silver.build_silver(spark, bronze_schema, as_of=AS_OF)
+
+    warned = built.contracts.select(
+        F.element_at(F.split("_source_file", "/"), -1).alias("file"),
+        F.exists("quality_warnings", lambda w: w["rule"] == "missing_abn").alias("w"),
+    ).collect()
+    by_file = {}
+    for r in warned:
+        by_file.setdefault(r["file"], []).append(r["w"])
+    assert set(by_file["environment.csv"]) == {False}
+    # E01 now has an ABN; every other silver row in that file is blank.
+    later_rows = by_file["environment%202025.csv"]
+    assert later_rows.count(False) == 1 and later_rows.count(True) == 5

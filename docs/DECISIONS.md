@@ -113,28 +113,33 @@ JSON). Someone can read the reason, fix the source or the rule, and rerun
 silver. Silver is rebuilt from bronze each time, so nothing has to be patched by
 hand.
 
-### Why a blank ABN is a warning, and only where there is an ABN column
+### Why a blank ABN is a warning, and only where a source publishes ABNs
 
-Which departments publish ABNs:
+A source file publishes ABNs when its layout has an ABN column and at least one
+row in the file has a value in it. Silver decides this for each file every time
+it runs (`abn_published_by_source` in `silver.py`).
 
-| Source | ABN column | What silver does |
-|---|---|---|
-| Housing (`contracts_housing`) | none | ABN not published by this department. No per-row warning; `supplier_abn` is null. |
-| Environment (`contracts_environment`) | `Supplier ABN` | Column is there. A blank value gets a `missing_abn` warning. |
-| Police (`contracts_police`) | `Supplier ABN` | Column is there. A blank value gets a `missing_abn` warning. |
-| Energy (`contracts_energy`) | `Supplier ABN` | Column is there. A blank value gets a `missing_abn` warning. |
+Which sources publish ABNs, from the profile of the files in `data/raw`:
 
-A department that never publishes ABNs is a fact about the source, so it is
-recorded here once. A warning on each of Housing's 4949 rows would say the same
-thing 4949 times and hide the blanks that matter. Where a report has an ABN
-column, a blank cell means one supplier's ABN is missing, and that row gets the
-warning. The profile says Environment and Police leave the column empty on
-every row, so every row from those two will carry the warning until they start
-filling it in.
+| Source | ABN column | Filled | What silver does |
+|---|---|---|---|
+| Housing (`contracts_housing`) | none | n/a | ABN not published by this department. No per-row warning; `supplier_abn` is null. |
+| Environment (`contracts_environment`) | `Supplier ABN` | 0 of 940 rows | ABN not published by this department. No per-row warning. |
+| Police (`contracts_police`) | `Supplier ABN` | 0 of 2523 rows | ABN not published by this department. No per-row warning. |
+| Energy (`contracts_energy`) | `Supplier ABN` | 136 of 167 rows | Published. Each blank row gets a `missing_abn` warning. |
+
+A source that never fills in ABNs tells us something about the source, so it
+is recorded here once. A warning on every one of its rows would repeat that
+thousands of times and bury the blanks that matter. In a file where some rows
+have an ABN, a blank one means a single supplier's ABN is missing, and that
+row gets the warning.
+
+If Environment or Police publish a file with some ABNs filled in, silver starts
+warning on that file's blank rows without a code change. Their older files stay
+as not published. Update this table when that happens.
 
 A blank ABN is a warning, not an error. The contract still happened; we just
-can't match the supplier on ABN. If it were an error, Environment and Police
-would go to quarantine in full.
+can't match the supplier on ABN.
 
 An ABN that is there but fails the ATO's 11-digit checksum is wrong, and
 anything joined on it would be wrong too. That is an error.

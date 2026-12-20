@@ -122,7 +122,7 @@ def main() -> None:
             f"{sum(1 for v in versions.values() if len(v) > 1)}"
         )
 
-        print("A5. Supplier ABNs (shapes only; blank = missing_abn warning)")
+        print("A5. Supplier ABNs (shapes only)")
         show_counter(
             "raw ABN shapes", Counter(shape(r["raw_supplier_abn"]) for r in rows)
         )
@@ -150,6 +150,14 @@ def main() -> None:
         df = spark.table(police)
         for c in ("unnamed_26", "unnamed_27", "unnamed_28", "unnamed_29"):
             print(f"  {c}: {df.where(F.col(c).isNotNull()).count()} filled")
+
+    print("\nA5. ABNs published per source file (no per-row warning when not)")
+    published = parsed.select(
+        "_source_file", silver.abn_published_by_source().alias("published")
+    ).distinct()
+    for r in published.orderBy("_source_file").collect():
+        name = r["_source_file"].rsplit("/", 1)[-1]
+        print(f"  {name}: {'published' if r['published'] else 'ABN not published'}")
 
     print("\nA9. Counts: bronze = silver + quarantine")
     bronze_n = parsed.count()

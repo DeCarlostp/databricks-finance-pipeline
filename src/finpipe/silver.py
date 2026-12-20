@@ -15,7 +15,7 @@ import datetime as dt
 from dataclasses import dataclass
 from functools import reduce
 
-from pyspark.sql import Column, DataFrame, SparkSession
+from pyspark.sql import Column, DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 
 from finpipe import rules
@@ -119,7 +119,8 @@ def conform(bronze: DataFrame, table: str) -> DataFrame:
         *mapped,
         *METADATA,
         F.lit(table).alias("_bronze_table"),
-        # False when the layout has no ABN column at all (Housing).
+        # False when the layout has no ABN column at all (Housing). check()
+        # also sets it to False for a file whose ABN column is always blank.
         F.lit(mapping["raw_supplier_abn"] is not None).alias("_abn_published"),
         bronze_row.alias("_bronze_row"),
         # Traces a silver or quarantine row back to its bronze row. Two rows
@@ -146,6 +147,17 @@ def brisbane_today() -> Column:
     return F.to_date(F.convert_timezone(None, F.lit("Australia/Brisbane"), local_now))
 
 
+def abn_published_by_source() -> Column:
+    """True when a source file has an ABN column with at least one value in it.
+
+    A file whose ABN column is blank on every row publishes no ABNs, the same as
+    a layout with no ABN column, so its rows get no ``missing_abn`` warning.
+    """
+    source = Window.partitionBy("_bronze_table", "_source_file")
+    any_filled = F.max(F.col("raw_supplier_abn").isNotNull()).over(source)
+    return F.col("_abn_published") & any_filled
+
+
 def check(parsed: DataFrame, as_of: dt.date | None = None) -> Silver:
     """Split parsed rows into silver contracts and quarantine.
 
@@ -154,6 +166,7 @@ def check(parsed: DataFrame, as_of: dt.date | None = None) -> Silver:
     The variation flags are set on the rows that end up in silver.
     """
     today = F.lit(as_of) if as_of else brisbane_today()
+    parsed = parsed.withColumn("_abn_published", abn_published_by_source())
     found = parsed.withColumn(
         "quality_issues", rules.find_issues(rules.row_rules(today))
     )

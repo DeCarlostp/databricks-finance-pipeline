@@ -15,14 +15,16 @@ Newest entry at the top. Every PR adds one.
 - After review: negative values stay in silver with `is_variation_or_credit`
   (zero is still an error). A duplicate now needs every business field to
   match; the same contract ID with another value or date stays in silver with
-  `is_variation`. `missing_abn` only warns where the layout has an ABN column;
-  Housing, which has none, is recorded once in DECISIONS.md.
+  `is_variation`. `missing_abn` only warns for a source file that publishes
+  ABNs: one with an ABN column and at least one value in it. Housing (no
+  column) and Environment and Police (always blank) are recorded once in
+  DECISIONS.md instead.
 - Added `notebooks/02_silver.py`. It rebuilds both silver tables and prints
   counts per department and per rule, and stops if bronze rows don't equal
   silver plus quarantine.
 - Pinned serverless environment 4 for both notebooks in `environment.yml`.
 - Added four fixtures, one per layout, with 35 rows covering every date and
-  money format the profile found plus the ones the code refuses. 101 new tests.
+  money format the profile found plus the ones the code refuses. 103 new tests.
 - Added `scripts/check_silver_on_raw.py` to check the assumptions against the
   real files on the Mac.
 - Not run on the real files or in Databricks yet. The PR lists the steps.
