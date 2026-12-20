@@ -75,15 +75,16 @@ def test_invalid_abn(spark):
     assert got[3] is None  # blank is missing_abn's job, not an error
 
 
-def test_missing_abn_is_only_for_blanks(spark):
+def test_missing_abn_only_where_the_layout_has_an_abn_column(spark):
     got = reasons(
         spark,
         rules.missing_abn(),
-        [("51824753556",), (None,)],
-        "raw_supplier_abn string",
+        [("51824753556", True), (None, True), (None, False)],
+        "raw_supplier_abn string, _abn_published boolean",
     )
     assert got[0] is None
-    assert "No supplier ABN" in got[1]
+    assert "ABN is blank" in got[1]
+    assert got[2] is None  # no ABN column at all: recorded in DECISIONS.md
 
 
 VALUES = "raw_contract_value string, contract_value decimal(18,2)"
@@ -101,10 +102,10 @@ def test_value_not_parsed(spark):
     assert "blank" in got[2]
 
 
-def test_value_not_positive(spark):
+def test_value_is_zero(spark):
     got = reasons(
         spark,
-        rules.value_not_positive(),
+        rules.value_is_zero(),
         [
             ("$1", Decimal("1")),
             ("$0", Decimal("0")),
@@ -113,8 +114,20 @@ def test_value_not_positive(spark):
         ],
         VALUES,
     )
-    assert got[0] is None and got[3] is None
-    assert all("zero or negative" in g for g in got[1:3])
+    assert got[1] == (
+        "The contract value '$0' is zero. A disclosed contract should be worth "
+        "more than $0."
+    )
+    assert [got[0], got[2], got[3]] == [None, None, None]  # negative is not an error
+
+
+def test_is_variation_or_credit(spark):
+    df = spark.createDataFrame(
+        [(Decimal("-49410.28"),), (Decimal("1"),), (None,)],
+        "contract_value decimal(18,2)",
+    )
+    got = [r[0] for r in df.select(rules.is_variation_or_credit()).collect()]
+    assert got == [True, False, False]
 
 
 def test_value_below_threshold(spark):
@@ -124,7 +137,7 @@ def test_value_below_threshold(spark):
         [
             ("$9,999.99", Decimal("9999.99")),
             ("$10,000", Decimal("10000")),
-            ("$0", Decimal("0")),  # value_not_positive covers this
+            ("$0", Decimal("0")),  # value_is_zero covers this
         ],
         VALUES,
     )
@@ -166,58 +179,98 @@ def test_date_in_future(spark):
 
 
 DUPLICATES = (
-    "department string, contract_id string, supplier_name string, "
-    "description string, award_date date, contract_value decimal(18,2), "
+    "department string, agency string, contract_id string, supplier_name string, "
+    "supplier_abn string, description string, award_date date, "
+    "contract_value decimal(18,2), procurement_method string, "
+    "limited_tender_reason string, contract_category string, "
     "_loaded_at timestamp, _source_file string, _bronze_row string"
 )
+LOADED = dt.datetime(2026, 12, 17, 9, 0)
+DAY, VALUE = dt.date(2024, 7, 1), Decimal("20000")
 
 
-def test_duplicate_contract(spark):
-    loaded = dt.datetime(2026, 12, 17, 9, 0)
-    day, value = dt.date(2024, 7, 1), Decimal("20000")
-    rows = [
-        # Same ID twice in Energy: the earlier load is kept.
-        ("Energy", "DEC-1", "A", "x", day, value, loaded, "/v/b.csv", "1"),
-        (
-            "Energy",
-            "DEC-1",
-            "B",
-            "y",
-            day,
-            value,
-            loaded.replace(hour=8),
-            "/v/a.csv",
-            "2",
-        ),
-        # Same ID in another department is a different contract.
-        ("Police", "DEC-1", "A", "x", day, value, loaded, "/v/c.csv", "3"),
-        # No ID: matched on supplier (any case), description, date and value.
-        ("Housing", None, "Roof Co", "Roof", day, value, loaded, "/v/h.csv", "4"),
-        ("Housing", None, "ROOF CO", "roof", day, value, loaded, "/v/h.csv", "5"),
-        (
-            "Housing",
-            None,
-            "Roof Co",
-            "Roof",
-            day,
-            Decimal("1"),
-            loaded,
-            "/v/h.csv",
-            "6",
-        ),
-    ]
-    df = spark.createDataFrame(rows, DUPLICATES)
-    got = {
-        r["_bronze_row"]: r["reason"]
-        for r in df.select(
-            "_bronze_row", rules.duplicate_contract().alias("reason")
-        ).collect()
+def contract(tag, contract_id="DEC-1", day=DAY, value=VALUE, **changes):
+    row = {
+        "department": "Energy",
+        "agency": "Test Energy",
+        "contract_id": contract_id,
+        "supplier_name": "Roof Co",
+        "supplier_abn": "51824753556",
+        "description": "Roof",
+        "award_date": day,
+        "contract_value": value,
+        "procurement_method": "Open",
+        "limited_tender_reason": None,
+        "contract_category": "Works",
+        "_loaded_at": LOADED,
+        "_source_file": "/v/b.csv",
+        "_bronze_row": tag,
+        **changes,
     }
-    assert got["2"] is None and got["1"].startswith("Contract ID DEC-1 appears more")
-    assert "(from a.csv)" in got["1"]
-    assert got["3"] is None
-    assert got["4"] is None and got["5"].startswith("Same supplier, description")
-    assert got["6"] is None
+    return tuple(row.values())
+
+
+def by_tag(spark, rows, column, name):
+    df = spark.createDataFrame(rows, DUPLICATES)
+    return {
+        r["_bronze_row"]: r[name]
+        for r in df.select("_bronze_row", column.alias(name)).collect()
+    }
+
+
+def test_duplicate_needs_every_business_field_to_match(spark):
+    rows = [
+        contract("1"),
+        # Identical, loaded earlier from another file: this one is kept.
+        contract("2", _loaded_at=LOADED.replace(hour=8), _source_file="/v/a.csv"),
+        # Same ID, one field different: not a duplicate.
+        contract("3", description="Roof, stage 2"),
+        contract("4", supplier_name="ROOF CO"),  # case counts
+        # Same everything in another department: a different contract.
+        contract("5", department="Police"),
+        # No contract ID, every other field the same: still a duplicate.
+        contract("6", contract_id=None),
+        contract("7", contract_id=None),
+    ]
+    got = by_tag(spark, rows, rules.duplicate_contract(), "reason")
+    assert got["2"] is None
+    assert got["1"] == (
+        "Every field matches another Energy contract with contract ID DEC-1. "
+        "The first copy (from a.csv) is kept in silver."
+    )
+    assert [got[t] for t in "345"] == [None, None, None]
+    assert (got["6"] is None) != (got["7"] is None)
+    assert "Every field matches another Energy contract. The first" in (
+        got["6"] or got["7"]
+    )
+
+
+def test_same_id_with_a_different_value_or_date_is_kept_and_flagged(spark):
+    rows = [
+        contract("1"),
+        contract("2", value=Decimal("25000")),  # value changed
+        contract("3", contract_id="DEC-2"),
+        contract("4", contract_id="DEC-2", day=dt.date(2024, 8, 1)),  # date changed
+        # Same ID, value and date, other words: not a variation.
+        contract("5", contract_id="DEC-3"),
+        contract("6", contract_id="DEC-3", description="Roof works"),
+        contract("7", contract_id=None),
+        contract("8", contract_id=None, value=Decimal("1")),
+    ]
+    assert by_tag(spark, rows, rules.duplicate_contract(), "reason") == {
+        t: None for t in "12345678"
+    }
+    flags = by_tag(spark, rows, rules.is_variation(), "flag")
+    assert flags == {
+        "1": True,
+        "2": True,
+        "3": True,
+        "4": True,
+        "5": False,
+        "6": False,
+        "7": False,  # no ID, nothing to link
+        "8": False,
+    }
 
 
 def test_find_issues_lists_each_broken_rule(spark):

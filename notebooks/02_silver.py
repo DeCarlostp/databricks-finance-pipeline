@@ -66,3 +66,18 @@ if not mismatched.isEmpty():
     .orderBy("department", "rule")
     .show(100, truncate=False)
 )
+
+# COMMAND ----------
+
+# Rows kept in silver with a negative value, or whose contract ID has more
+# than one value or date.
+(
+    spark.table(f"{silver}.contracts")
+    .groupBy("department")
+    .agg(
+        F.sum(F.col("is_variation_or_credit").cast("int")).alias("credits"),
+        F.sum(F.col("is_variation").cast("int")).alias("variations"),
+    )
+    .orderBy("department")
+    .show(truncate=False)
+)

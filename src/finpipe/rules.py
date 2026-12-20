@@ -5,8 +5,12 @@ reason when the row breaks the rule, otherwise null. Rules only read columns,
 so they are pure and each one is tested on its own in tests/test_rules.py.
 
 The columns they read are the ones ``finpipe.silver.parse`` produces:
-supplier_name, raw_supplier_abn, supplier_abn, raw_contract_value,
-contract_value, raw_award_date, award_date, department and contract_id.
+supplier_name, raw_supplier_abn, supplier_abn, _abn_published,
+raw_contract_value, contract_value, raw_award_date, award_date, and for the
+duplicate and variation checks every column in ``BUSINESS_FIELDS``.
+
+``is_variation_or_credit`` and ``is_variation`` are not rules: they flag rows
+that stay in silver, so gold can report net totals and contract histories.
 """
 
 from dataclasses import dataclass
@@ -14,6 +18,8 @@ from decimal import Decimal
 
 from pyspark.sql import Column, Window
 from pyspark.sql import functions as F
+
+from finpipe.schema import BUSINESS_FIELDS
 
 ERROR = "error"  # the row goes to quarantine
 WARNING = "warning"  # the row stays in silver, with the warning listed
@@ -66,9 +72,17 @@ def invalid_abn() -> Column:
 
 
 def missing_abn() -> Column:
+    """Only for layouts that have an ABN column.
+
+    A department that doesn't publish ABNs at all is recorded once in
+    docs/DECISIONS.md instead of warning on every one of its rows.
+    """
     return F.when(
-        F.col("raw_supplier_abn").isNull(),
-        F.lit("No supplier ABN was published for this contract."),
+        F.col("_abn_published") & F.col("raw_supplier_abn").isNull(),
+        F.lit(
+            "The supplier ABN is blank, though this department's report has an "
+            "ABN column."
+        ),
     )
 
 
@@ -82,12 +96,13 @@ def value_not_parsed() -> Column:
     )
 
 
-def value_not_positive() -> Column:
+def value_is_zero() -> Column:
+    """Zero is an error. A negative value is a variation or credit, not an error."""
     return F.when(
-        F.col("contract_value") <= 0,
+        F.col("contract_value") == 0,
         F.format_string(
-            "The contract value '%s' is zero or negative. A disclosed contract "
-            "should be worth more than $0.",
+            "The contract value '%s' is zero. A disclosed contract should be worth "
+            "more than $0.",
             F.col("raw_contract_value"),
         ),
     )
@@ -127,49 +142,47 @@ def date_in_future(as_of: Column) -> Column:
 def duplicate_contract() -> Column:
     """Reason for every copy of a contract after the first, per department.
 
-    With a contract ID, the same ID twice in a department is a duplicate.
-    Without one, the same supplier, description, award date and value is.
+    A row is a duplicate only when every business field (``BUSINESS_FIELDS``)
+    matches another row's exactly, after trimming. The same contract ID with a
+    different value or date is a variation and is kept (see ``is_variation``).
     The earliest loaded row is kept. Ties go by file name, then by content,
     so a rerun keeps the same row. Needs ``_loaded_at``, ``_source_file`` and
-    ``_bronze_row`` as well as the parsed columns.
+    ``_bronze_row`` as well as the business fields.
     """
-    contract_id = F.col("contract_id")
-    has_id = contract_id.isNotNull()
-
-    def unless_id(column: Column) -> Column:
-        return F.when(~has_id, column)
-
-    window = Window.partitionBy(
-        F.col("department"),
-        contract_id,
-        unless_id(F.upper("supplier_name")),
-        unless_id(F.upper("description")),
-        unless_id(F.col("award_date")),
-        unless_id(F.col("contract_value")),
-    ).orderBy(
-        "_loaded_at", "_source_file", "award_date", "contract_value", "_bronze_row"
+    window = Window.partitionBy(*BUSINESS_FIELDS).orderBy(
+        "_loaded_at", "_source_file", "_bronze_row"
     )
     kept_file = F.element_at(F.split(F.first("_source_file").over(window), "/"), -1)
     return F.when(
         F.row_number().over(window) > 1,
-        F.when(
-            has_id,
-            F.format_string(
-                "Contract ID %s appears more than once for %s. The first copy "
-                "(from %s) is kept in silver.",
-                contract_id,
-                F.col("department"),
-                kept_file,
-            ),
-        ).otherwise(
-            F.format_string(
-                "Same supplier, description, award date and value as another %s "
-                "contract. The first copy (from %s) is kept in silver.",
-                F.col("department"),
-                kept_file,
-            )
+        F.format_string(
+            "Every field matches another %s contract%s. The first copy (from %s) "
+            "is kept in silver.",
+            F.col("department"),
+            F.when(
+                F.col("contract_id").isNotNull(),
+                F.format_string(" with contract ID %s", F.col("contract_id")),
+            ).otherwise(""),
+            kept_file,
         ),
     )
+
+
+def is_variation_or_credit() -> Column:
+    """True for a negative value: a variation that reduced a contract, or a credit."""
+    return F.coalesce(F.col("contract_value") < 0, F.lit(False))
+
+
+def is_variation() -> Column:
+    """True for every row of a contract ID that has more than one value or date.
+
+    Rows without a contract ID are never flagged: there is nothing to link them.
+    """
+    window = Window.partitionBy("department", "contract_id")
+    versions = F.size(
+        F.collect_set(F.struct("award_date", "contract_value")).over(window)
+    )
+    return F.col("contract_id").isNotNull() & (versions > 1)
 
 
 def row_rules(as_of: Column) -> list[Rule]:
@@ -182,7 +195,7 @@ def row_rules(as_of: Column) -> list[Rule]:
         Rule("missing_supplier_name", ERROR, missing_supplier_name()),
         Rule("invalid_abn", ERROR, invalid_abn()),
         Rule("value_not_parsed", ERROR, value_not_parsed()),
-        Rule("value_not_positive", ERROR, value_not_positive()),
+        Rule("value_is_zero", ERROR, value_is_zero()),
         Rule("date_not_parsed", ERROR, date_not_parsed()),
         Rule("date_in_future", ERROR, date_in_future(as_of)),
         Rule("missing_abn", WARNING, missing_abn()),

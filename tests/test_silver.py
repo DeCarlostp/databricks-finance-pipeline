@@ -136,40 +136,43 @@ def test_clean_abn(spark, text, expected):
 
 # Description -> where each fixture row should end up. For silver rows, the
 # warnings; for quarantine rows, the rule that sent them there.
-H = ["missing_abn"]
+# Housing has no ABN column, so its rows get no missing_abn warning. The other
+# layouts have the column, so a blank ABN is a warning.
+A = ["missing_abn"]
 EXPECTED = {
-    "H01 roof repairs": [("silver", H), ("quarantine", "duplicate_contract")],
-    "H02 fencing": [("silver", H)],
-    "H03 small job": [("silver", H + ["value_below_threshold"])],
+    "H01 roof repairs": [("silver", []), ("quarantine", "duplicate_contract")],
+    "H02 fencing": [("silver", [])],
+    "H03 small job": [("silver", ["value_below_threshold"])],
     "H05 no supplier": [("quarantine", "missing_supplier_name")],
     "H06 bad day": [("quarantine", "date_not_parsed")],
-    "H07 iso date": [("silver", H)],
+    "H07 iso date": [("silver", [])],
     "H08 future": [("quarantine", "date_in_future")],
-    "H09 with time": [("silver", H)],
-    "H10 limited": [("silver", H)],
-    "E01 survey": [("silver", H)],
-    "E02 reef study": [("silver", H)],
-    "E03 credit note": [("quarantine", "value_not_positive")],
-    "E04 nothing": [("quarantine", "value_not_positive")],
+    "H09 with time": [("silver", [])],
+    "H10 limited": [("silver", [])],
+    "E01 survey": [("silver", A)],
+    "E02 reef study": [("silver", A)],
+    "E03 credit note": [("silver", A)],
+    "E04 nothing": [("quarantine", "value_is_zero")],
     "E05 tbc": [("quarantine", "value_not_parsed")],
-    "E06 text month": [("silver", H)],
-    "E07 bracketed": [("quarantine", "value_not_positive")],
+    "E06 text month": [("silver", A)],
+    "E07 bracketed": [("silver", A)],
     "E08 two problems": [("quarantine", "missing_supplier_name")],
     "E09 blank value": [("quarantine", "value_not_parsed")],
-    "E10 padded": [("silver", H)],
-    "P01 RADIO PARTS": [("silver", H)],
-    "P02 REVIEW": [("silver", H)],
+    "E10 padded": [("silver", A)],
+    "P01 RADIO PARTS": [("silver", A)],
+    "P02 REVIEW": [("silver", A)],
     "P03 BAD COMMAS": [("quarantine", "value_not_parsed")],
     "P04 NO DATE": [("quarantine", "date_not_parsed")],
     "P05 TWO YEAR DIGITS": [("quarantine", "date_not_parsed")],
     "P06 TOO MANY CENTS": [("quarantine", "value_not_parsed")],
     "G01 labour hire – stage 1": [("silver", [])],
-    "G02 refund": [("quarantine", "value_not_positive")],
+    "G02 refund": [("silver", [])],
     "G03 bad checksum": [("quarantine", "invalid_abn")],
     "G04 short abn": [("quarantine", "invalid_abn")],
-    "G05 no abn": [("silver", H)],
-    "G06 same id again": [("quarantine", "duplicate_contract")],
+    "G05 no abn": [("silver", A), ("quarantine", "duplicate_contract")],
+    "G06 same id again": [("silver", [])],
     "G07 science abn": [("quarantine", "invalid_abn")],
+    "G09 same id and value, new words": [("silver", A)],
 }
 
 
@@ -254,6 +257,21 @@ def test_silver_values_are_parsed_and_trimmed(built):
     assert rows["H01 roof repairs"]["contract_id"] is None
 
 
+def test_negative_values_stay_in_silver_flagged(built):
+    rows = {r["description"]: r for r in built.contracts.collect()}
+    credits = {d for d, r in rows.items() if r["is_variation_or_credit"]}
+    assert credits == {"E03 credit note", "E07 bracketed", "G02 refund"}
+    assert rows["G02 refund"]["contract_value"] == Decimal("-49410.28")
+    assert rows["E07 bracketed"]["contract_value"] == Decimal("-1500.00")
+
+
+def test_contract_ids_with_two_versions_are_flagged_as_variations(built):
+    rows = {r["description"]: r for r in built.contracts.collect()}
+    variations = {d for d, r in rows.items() if r["is_variation"]}
+    # DEC-001 has two values and dates. DEC-005 has one, under two descriptions.
+    assert variations == {"G01 labour hire – stage 1", "G06 same id again"}
+
+
 def test_quarantine_keeps_the_reason_and_the_published_row(built):
     rows = {r["description"]: r for r in built.quarantine.collect()}
     two = rows["E08 two problems"]
@@ -268,9 +286,9 @@ def test_quarantine_keeps_the_reason_and_the_published_row(built):
     assert '"supplier_name":null' in two["_bronze_row"]
     assert two["_bronze_table"] == "contracts_environment"
 
-    duplicate = rows["G06 same id again"]
+    duplicate = rows["G05 no abn"]
     assert duplicate["reason"] == (
-        "Contract ID DEC-001 appears more than once for Energy. "
+        "Every field matches another Energy contract with contract ID DEC-005. "
         "The first copy (from energy.csv) is kept in silver."
     )
     assert rows["H08 future"]["reason"] == (
@@ -297,8 +315,8 @@ def test_rebuilding_replaces_silver(spark, loaded, built, silver_schema):
         for r in silver.counts_by_department(spark, loaded, silver_schema).collect()
     }
     assert counts == {
-        "Energy": (7, 2, 5),
-        "Environment": (10, 4, 6),
+        "Energy": (9, 5, 4),
+        "Environment": (10, 6, 4),
         "Housing": (10, 6, 4),
         "Police": (6, 2, 4),
     }

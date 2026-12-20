@@ -12,12 +12,17 @@ Newest entry at the top. Every PR adds one.
 - Added `src/finpipe/rules.py`: nine rules. Errors send a row to
   `silver.contracts_quarantine` with the rule and a plain-English reason;
   warnings (blank ABN, value under $10,000) stay on the silver row.
+- After review: negative values stay in silver with `is_variation_or_credit`
+  (zero is still an error). A duplicate now needs every business field to
+  match; the same contract ID with another value or date stays in silver with
+  `is_variation`. `missing_abn` only warns where the layout has an ABN column;
+  Housing, which has none, is recorded once in DECISIONS.md.
 - Added `notebooks/02_silver.py`. It rebuilds both silver tables and prints
   counts per department and per rule, and stops if bronze rows don't equal
   silver plus quarantine.
 - Pinned serverless environment 4 for both notebooks in `environment.yml`.
-- Added four fixtures, one per layout, with 33 rows covering every date and
-  money format the profile found plus the ones the code refuses. 97 new tests.
+- Added four fixtures, one per layout, with 35 rows covering every date and
+  money format the profile found plus the ones the code refuses. 101 new tests.
 - Added `scripts/check_silver_on_raw.py` to check the assumptions against the
   real files on the Mac.
 - Not run on the real files or in Databricks yet. The PR lists the steps.
@@ -70,6 +75,13 @@ Newest entry at the top. Every PR adds one.
   and a test now runs it in three zones.
 - Severity has to come from the profile. A blank ABN as an error would have sent
   three of the four departments to quarantine.
+- Some values that look wrong carry meaning. A negative contract value is a
+  credit or a reduced variation, and quarantining it would overstate every
+  total. A repeated contract ID can be a contract that changed, not a copy, so
+  only rows that match on every field count as duplicates.
+- A warning that fires on every row from a source says something about the
+  source, not the rows. Writing it down once per source keeps the row warnings
+  for the blanks that need a look.
 - Matching totals don't prove each row went to one place: one row lost and
   another written twice still add up. A fingerprint of each bronze row
   (`_row_hash`) lets the test compare the rows themselves.

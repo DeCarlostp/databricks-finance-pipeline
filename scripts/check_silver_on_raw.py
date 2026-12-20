@@ -102,16 +102,27 @@ def main() -> None:
         )
         negative = sum(1 for r in rows if (r["contract_value"] or 0) < 0)
         zero = sum(1 for r in rows if r["contract_value"] == 0)
-        print(f"  negative values: {negative}; zero values: {zero}")
+        print(
+            f"  negative values (kept, flagged is_variation_or_credit): {negative}; "
+            f"zero values (quarantined): {zero}"
+        )
 
         print("A4. Contract IDs")
         ids = Counter(r["contract_id"] for r in rows if r["contract_id"])
+        versions: dict[str, set] = {}
+        for r in rows:
+            if r["contract_id"]:
+                versions.setdefault(r["contract_id"], set()).add(
+                    (r["award_date"], r["contract_value"])
+                )
         print(
             f"  filled: {sum(ids.values())}; repeated IDs: "
-            f"{sum(1 for n in ids.values() if n > 1)}"
+            f"{sum(1 for n in ids.values() if n > 1)}; of those, with more than "
+            f"one value or date (is_variation): "
+            f"{sum(1 for v in versions.values() if len(v) > 1)}"
         )
 
-        print("A5. Supplier ABNs (shapes only)")
+        print("A5. Supplier ABNs (shapes only; blank = missing_abn warning)")
         show_counter(
             "raw ABN shapes", Counter(shape(r["raw_supplier_abn"]) for r in rows)
         )
@@ -150,6 +161,11 @@ def main() -> None:
     built.quarantine.groupBy("department", "rule").count().orderBy(
         "department", "rule"
     ).show(100, truncate=False)
+    print("Flags on rows kept in silver:")
+    built.contracts.groupBy("department").agg(
+        F.sum(F.col("is_variation_or_credit").cast("int")).alias("credits"),
+        F.sum(F.col("is_variation").cast("int")).alias("variations"),
+    ).orderBy("department").show(truncate=False)
     print("Warnings kept in silver:")
     built.contracts.select(
         "department", F.explode("quality_warnings").alias("w")

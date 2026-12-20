@@ -8,6 +8,7 @@ every layout and lives in ``finpipe.silver``.
 
 from pyspark.sql.types import (
     ArrayType,
+    BooleanType,
     DateType,
     DecimalType,
     StringType,
@@ -96,6 +97,22 @@ COLUMN_MAPPINGS: dict[str, dict[str, str | None]] = {
     },
 }
 
+# The fields that describe a contract. Two rows are duplicates only when all of
+# these match.
+BUSINESS_FIELDS = (
+    "department",
+    "agency",
+    "contract_id",
+    "supplier_name",
+    "supplier_abn",
+    "description",
+    "award_date",
+    "contract_value",
+    "procurement_method",
+    "limited_tender_reason",
+    "contract_category",
+)
+
 ISSUE = StructType(
     [
         StructField("rule", StringType()),
@@ -118,6 +135,10 @@ CONTRACTS = StructType(
         StructField("procurement_method", StringType()),
         StructField("limited_tender_reason", StringType()),
         StructField("contract_category", StringType()),
+        # Negative value: a variation that reduced the contract, or a credit.
+        StructField("is_variation_or_credit", BooleanType()),
+        # The contract ID has more than one value or award date in silver.
+        StructField("is_variation", BooleanType()),
         StructField("quality_warnings", ArrayType(ISSUE)),
         StructField("_source_file", StringType()),
         StructField("_loaded_at", TimestampType()),
@@ -125,12 +146,15 @@ CONTRACTS = StructType(
     ]
 )
 
+# Set only on rows that pass, so not in quarantine.
+_SILVER_ONLY = ("is_variation_or_credit", "is_variation", "quality_warnings")
+
 # workspace.silver.contracts_quarantine: the same columns (parsed where
 # possible), the first error that sent the row here, every issue found, and the
 # bronze row as published so it can be checked or reprocessed.
 QUARANTINE = StructType(
     [
-        *(f for f in CONTRACTS.fields if f.name != "quality_warnings"),
+        *(f for f in CONTRACTS.fields if f.name not in _SILVER_ONLY),
         StructField("rule", StringType()),
         StructField("severity", StringType()),
         StructField("reason", StringType()),

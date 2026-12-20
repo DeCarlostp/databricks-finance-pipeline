@@ -113,24 +113,67 @@ JSON). Someone can read the reason, fix the source or the rule, and rerun
 silver. Silver is rebuilt from bronze each time, so nothing has to be patched by
 hand.
 
+### Why a blank ABN is a warning, and only where there is an ABN column
+
+Which departments publish ABNs:
+
+| Source | ABN column | What silver does |
+|---|---|---|
+| Housing (`contracts_housing`) | none | ABN not published by this department. No per-row warning; `supplier_abn` is null. |
+| Environment (`contracts_environment`) | `Supplier ABN` | Column is there. A blank value gets a `missing_abn` warning. |
+| Police (`contracts_police`) | `Supplier ABN` | Column is there. A blank value gets a `missing_abn` warning. |
+| Energy (`contracts_energy`) | `Supplier ABN` | Column is there. A blank value gets a `missing_abn` warning. |
+
+A department that never publishes ABNs is a fact about the source, so it is
+recorded here once. A warning on each of Housing's 4949 rows would say the same
+thing 4949 times and hide the blanks that matter. Where a report has an ABN
+column, a blank cell means one supplier's ABN is missing, and that row gets the
+warning. The profile says Environment and Police leave the column empty on
+every row, so every row from those two will carry the warning until they start
+filling it in.
+
+A blank ABN is a warning, not an error. The contract still happened; we just
+can't match the supplier on ABN. If it were an error, Environment and Police
+would go to quarantine in full.
+
+An ABN that is there but fails the ATO's 11-digit checksum is wrong, and
+anything joined on it would be wrong too. That is an error.
+
+A value under $10,000 is a warning too. The contract is real; it may not have
+needed disclosing.
+
+### Why negative values stay in silver
+
+Environment and Energy publish negative values. They are variations that
+reduced a contract, or credits, and they are part of what was spent. Dropping
+them, or sending them to quarantine, would make every total too high. They stay
+in silver with `is_variation_or_credit = true`, and gold reports net totals,
+which add them in.
+
+A value of exactly $0 is still an error. A disclosed contract worth nothing is
+more likely a placeholder or a typo than a real contract.
+
+### What counts as a duplicate, and what is a variation
+
+A row is a duplicate only when every business field matches another row in the
+same department: agency, contract ID, supplier name, ABN, description, award
+date, value, procurement method, limited tender reason and category
+(`BUSINESS_FIELDS` in `schema.py`). Text is compared after trimming, and case
+counts. The earliest loaded copy stays in silver and the others go to
+quarantine as `duplicate_contract`. This is the same contract published twice,
+for example when one file is loaded under two names.
+
+A contract ID with more than one value or award date is a variation: the
+department published the contract again after it changed. All those rows stay
+in silver, and every row of that contract ID gets `is_variation = true`, since
+the file doesn't say which one is the original. Rows without a contract ID are
+never flagged, because there is nothing to link them by. The same ID with the
+same value and date but other wording (a corrected description, say) is kept
+too, without the flag.
+
 Duplicates are only looked for among rows with no errors. Otherwise a broken
 copy loaded first could push a good copy into quarantine and leave nothing in
 silver.
-
-### Why a blank ABN is a warning
-
-Housing has no ABN column, and Environment and Police leave it empty on every
-row. If a blank ABN were an error, three of the four departments would go to
-quarantine and silver would hold only Energy. A blank ABN means information is
-missing, not that the contract is wrong. The row stays in silver with a
-`missing_abn` warning, so gold can report how many contracts can't be matched on
-ABN.
-
-An ABN that is there but fails the ATO's 11-digit checksum is different: it is
-wrong, and anything joined on it would be wrong too. That is an error.
-
-A value under $10,000 is a warning too. The contract is real; it just may not
-have needed disclosing.
 
 ### Why some formats are refused rather than guessed
 

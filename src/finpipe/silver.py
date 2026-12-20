@@ -119,6 +119,8 @@ def conform(bronze: DataFrame, table: str) -> DataFrame:
         *mapped,
         *METADATA,
         F.lit(table).alias("_bronze_table"),
+        # False when the layout has no ABN column at all (Housing).
+        F.lit(mapping["raw_supplier_abn"] is not None).alias("_abn_published"),
         bronze_row.alias("_bronze_row"),
         # Traces a silver or quarantine row back to its bronze row. Two rows
         # that are the same word for word in one file share a fingerprint.
@@ -149,6 +151,7 @@ def check(parsed: DataFrame, as_of: dt.date | None = None) -> Silver:
 
     A row with any error goes to quarantine. Duplicates are looked for only
     among the rows left, so a broken row can't push out a good copy of itself.
+    The variation flags are set on the rows that end up in silver.
     """
     today = F.lit(as_of) if as_of else brisbane_today()
     found = parsed.withColumn(
@@ -179,7 +182,11 @@ def check(parsed: DataFrame, as_of: dt.date | None = None) -> Silver:
         .withColumn("severity", first_error["severity"])
         .withColumn("reason", first_error["reason"])
     )
-    contracts = passed.withColumnRenamed("quality_issues", "quality_warnings")
+    contracts = (
+        passed.withColumnRenamed("quality_issues", "quality_warnings")
+        .withColumn("is_variation_or_credit", rules.is_variation_or_credit())
+        .withColumn("is_variation", rules.is_variation())
+    )
     return Silver(
         contracts=contracts.select(*CONTRACTS.fieldNames()),
         quarantine=quarantine.select(*QUARANTINE.fieldNames()),

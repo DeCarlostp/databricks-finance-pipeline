@@ -6,3 +6,5 @@ DEC-004,Test Energy,1 Example St,G04 short abn,11/09/2020,No,"$20,000",Example E
 DEC-005,Test Energy,1 Example St,G05 no abn,12/09/2020,No,"$20,000",Example Energy Pty Ltd,4 Example St,,Open,,,,,,,,Labour hire,,,,
 DEC-001,Test Energy,1 Example St,G06 same id again,13/09/2020,No,"$70,000",Example Energy Pty Ltd,4 Example St,,Open,,,,,,,,Labour hire,,,51824753556,
 DEC-007,Test Energy,1 Example St,G07 science abn,14/09/2020,No,"$20,000",Example Energy Pty Ltd,4 Example St,,Open,,,,,,,,Labour hire,,,5.18248E+10,
+DEC-005,Test Energy,1 Example St,G05 no abn,12/09/2020,No,"$20,000",Example Energy Pty Ltd,4 Example St,,Open,,,,,,,,Labour hire,,,,
+DEC-005,Test Energy,1 Example St,"G09 same id and value, new words",12/09/2020,No,"$20,000",Example Energy Pty Ltd,4 Example St,,Open,,,,,,,,Labour hire,,,,
