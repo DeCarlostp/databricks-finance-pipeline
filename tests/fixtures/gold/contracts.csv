@@ -1,0 +1,13 @@
+department,supplier_name,award_date,contract_value,procurement_method,contract_category,note
+Housing,Example Builders Pty Ltd,2024-06-30,1000000.00,Open,,last day of 2023-24; $1M is the bottom of $1M-10M
+Housing,Sample Fencing Pty Ltd,2024-07-01,50000.00,Limited,,first day of 2024-25
+Housing,sample  fencing pty ltd,2024-07-02,9999.99,limited,,same supplier as above in other case and spacing; under $10k
+Housing,Example Plumbing Pty Ltd,2024-08-01,-2500.50,Selective,,credit
+Housing,Example Panel Pty Ltd,2024-09-01,0.00,,,standing offer arrangement: value not stated
+Housing,Example Builders Pty Ltd,2025-06-30,10000000.00,Select,,last day of 2024-25; $10M is the bottom of $10M+
+Housing,Example Electrical Pty Ltd,2024-12-31,100000.00,N/A,,$100k is the bottom of $100k-1M
+Energy,Example Energy Pty Ltd,2015-01-19,61339.74,Open,General Goods and Services,2014-15
+Energy,Example Panel Pty Ltd,2020-01-01,0.00,Open,General Goods and Services,value not stated
+Energy,Example Energy Pty Ltd,2020-01-02,20000.00,Open,General Goods and Services,
+Energy,Example Energy Pty Ltd,2020-01-03,30000.00,Limited,General Goods and Services,
+Energy,Example Energy Pty Ltd,2020-01-04,-49410.28,Open,Information and Communication Technology,credit

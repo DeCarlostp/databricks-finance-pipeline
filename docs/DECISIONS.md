@@ -218,3 +218,117 @@ time zone.
 same line as the `pyspark` pin in `pyproject.toml`. Without it the notebooks run
 on the workspace default, and a Databricks upgrade could change how dates parse
 with no change in the repo. A test keeps the two pins together.
+
+Replaced in P1-C: the pin now lives in each notebook's header. See below.
+
+## Gold (P1-C)
+
+### Why the environment is pinned in each notebook's header
+
+`environment.yml` only took effect after someone picked it in each notebook's
+Environment panel, so a notebook could run on another version and the repo
+would never show it. Databricks also reads a header at the top of a notebook
+file:
+
+```
+# /// script
+# [tool.databricks.environment]
+# environment_version = "4"
+# ///
+```
+
+That header is now in every notebook and is the only place the environment is
+set. `environment.yml` is gone. `tests/test_environment.py` reads the header of
+every notebook in `notebooks/` and checks that its environment runs the same
+Spark line as the `pyspark` pin in `pyproject.toml`. Moving to a new
+environment means changing every header, the pin and the test's
+`SPARK_FOR_ENVIRONMENT` table together.
+
+### Financial year
+
+Queensland's financial year runs from 1 July to 30 June. A contract belongs to
+the year its `award_date` falls in, labelled like `2023-24`. A contract awarded
+on 30/06/2024 is in 2023-24 and one awarded on 01/07/2024 is in 2024-25. The
+award date is the only date every department publishes; commence and finish
+dates are blank in three of the four sources.
+
+Some years hold only one or two contracts (Energy 2014-15, Housing 2017-18).
+These are older contracts that turn up in a later disclosure report. They are
+kept, because they are real spending, but the supplier concentration query
+leaves them out (see below).
+
+### Size bands
+
+| Band | Values |
+|---|---|
+| Credit | below $0 |
+| Value not stated | exactly $0 |
+| Under $10k | $0.01 to $9,999.99 |
+| $10k-100k | $10,000 to $99,999.99 |
+| $100k-1M | $100,000 to $999,999.99 |
+| $1M-10M | $1,000,000 to $9,999,999.99 |
+| $10M+ | $10,000,000 and over |
+
+Each band starts at its lower bound, so $10,000 is in $10k-100k. Disclosure
+starts at $10,000, which is why Under $10k exists at all: a few departments
+publish smaller contracts, and silver keeps them with a warning.
+`size_band_order` (1 to 7, in the order above) lets a chart sort the bands.
+
+### $0 values and credits in gold
+
+A $0 row is usually a standing offer arrangement (see Silver). In gold it
+counts as a contract, is counted again in `value_not_stated`, sits in the
+Value not stated band and is left out of every average. Averaging it in would
+make a typical Environment contract look smaller than it is.
+
+A negative row is a credit or a variation that reduced a contract. It counts as
+a contract, adds into `net_value`, is shown on its own in `credits`, and has
+its own Credit band. `gross_value` is the sum of positive values, so
+`net_value = gross_value + credits` on every row.
+
+Shares of value use gross value. A share of net value breaks when a year has
+large credits: in the test fixture, Energy 2019-20 has $50,000 of contracts and
+$49,410.28 of credits, so the Limited method's share of net value would be
+5087%. Gross shares always fall between 0 and 1. `procurement_method_mix` has
+both `value` (net, so the table adds up to silver) and `gross_value` (what the
+share is worked out from).
+
+### Procurement method labels
+
+Departments spell the same method in different ways. Gold merges spellings that
+differ only in case, and `Select` with `Selective`. A blank becomes
+`Not published`, which is most rows: 7738 of 8191 in the real files. Two values
+are kept as published, because their meaning isn't certain: `N/A` (Energy, 4
+rows) and `Limited Market` (Police, 1 row). The dashboard's limited tender
+share counts only `Limited` and divides by the contracts that publish a
+method. The query also shows how many contracts that is.
+
+### No supplier names in gold
+
+Some suppliers are sole traders, so a table of spend by supplier would be a
+table of spend by person. Gold tables have no supplier name or ABN column, and
+a test checks every text value in every gold table against the fixture's
+supplier names.
+
+`supplier_concentration` needs suppliers to rank them, so it matches them on
+name (upper case, spaces collapsed; most sources have no ABN) and only returns
+the count and the top 10's share. A department year with ten suppliers or
+fewer always has a share of 1. The dashboard query leaves those years out,
+which also keeps out the years with a single contract, where a department total
+is in effect one supplier's total.
+
+### Why gold is checked against silver
+
+`notebooks/03_gold.py` reads the gold tables back after writing them and
+compares, per department, the contracts and net value in each of
+`spend_by_department_year`, `spend_by_category_band` and
+`procurement_method_mix` with `silver.contracts`. If any line differs the run
+stops. If a gold table drops a year or counts a contract twice, the run fails
+before anyone builds a chart on it.
+
+### Why there is no budget against actual table
+
+The original plan had a budget against actual table. None of the four sources
+publish budgets, so there is nothing to compare actual spend against. A table
+with a made-up or mismatched budget would look like a finding without being
+one, so it was dropped.

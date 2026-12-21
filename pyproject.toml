@@ -23,8 +23,8 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 88
 target-version = "py312"
-# Databricks notebooks rely on globals such as `spark` and `dbutils`.
-builtins = ["spark", "dbutils"]
+# Databricks notebooks rely on globals such as `spark`, `dbutils` and `display`.
+builtins = ["spark", "dbutils", "display"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
