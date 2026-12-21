@@ -27,6 +27,12 @@ Newest entry at the top. Every PR adds one.
 - 12-row fixture and 57 new tests: financial year edges, size band edges,
   credits, $0 values, shares, concentration, no supplier names, and
   reconciliation, including bronze to gold from the silver fixtures.
+- After review: checked how much of the data has a procurement method. In
+  the raw files 8,123 of 8,579 rows (94.7%) have none, and no column about
+  tenders, offers or procurement fills the gap. Recorded in DECISIONS.md. The
+  limited tender query now puts `method_published_share` and a `coverage`
+  sentence next to each share, and the `procurement_method_mix` docs say how
+  to read the shares. `Limited Market` stays as published.
 - Next: run 03_gold in Databricks, build the dashboard, then P1-D (grants and
   lineage).
 
@@ -119,6 +125,9 @@ Newest entry at the top. Every PR adds one.
 - The gold check reads the tables back from the catalog before comparing them
   with silver, so it checks what was written, not what was worked out in
   memory.
+- Before reporting a share, check how much of the data it covers. The limited
+  tender share looked like a finding, but it describes about one contract in
+  twenty, because most rows have no procurement method.
 - A setting in a separate file has to be picked in the UI before it applies,
   so the repo can't show whether it's in use. A header in the notebook file
   travels with the notebook, and a test can read it.

@@ -36,31 +36,49 @@ ORDER BY department, size_band_order;
 
 
 -- 3. Limited tender share by department
--- Chart: bars, x = department, y = limited_share_of_contracts.
--- Most rows don't publish a procurement method, so the shares are of contracts
--- that do; method_published_share says how many that is. Value shares use
--- gross value (positive values only), as in gold.
+-- Chart: bars, x = department, y = limited_share_of_contracts. Show the
+-- coverage text with the chart (a label or tooltip): it says what the share
+-- is of.
+-- Coverage: most rows don't publish a procurement method (8,123 of 8,579 in
+-- the raw files, 94.7%), and no other column fills the gap. The shares are of
+-- the contracts that do publish one; method_published_share sits next to them
+-- to say how many that is. Value shares use gross value (positive values
+-- only), as in gold. Only "Limited" counts; "Limited Market" is kept as
+-- published. See docs/DECISIONS.md.
+WITH totals AS (
+  SELECT
+    department,
+    SUM(contracts) AS contracts,
+    SUM(contracts) FILTER (WHERE procurement_method <> 'Not published')
+      AS method_published,
+    COALESCE(SUM(contracts) FILTER (WHERE procurement_method = 'Limited'), 0)
+      AS limited_contracts,
+    SUM(gross_value) FILTER (WHERE procurement_method <> 'Not published')
+      AS method_published_gross_value,
+    COALESCE(
+      SUM(gross_value) FILTER (WHERE procurement_method = 'Limited'), 0
+    ) AS limited_gross_value
+  FROM workspace.gold.procurement_method_mix
+  GROUP BY department
+)
 SELECT
   department,
-  SUM(contracts) AS contracts,
-  SUM(contracts) FILTER (WHERE procurement_method <> 'Not published')
-    AS method_published,
-  COALESCE(SUM(contracts) FILTER (WHERE procurement_method = 'Limited'), 0)
-    AS limited_contracts,
-  CAST(ROUND(TRY_DIVIDE(
-    SUM(contracts) FILTER (WHERE procurement_method <> 'Not published'),
-    SUM(contracts)
-  ), 4) AS DECIMAL(5, 4)) AS method_published_share,
-  CAST(ROUND(TRY_DIVIDE(
-    COALESCE(SUM(contracts) FILTER (WHERE procurement_method = 'Limited'), 0),
-    SUM(contracts) FILTER (WHERE procurement_method <> 'Not published')
-  ), 4) AS DECIMAL(5, 4)) AS limited_share_of_contracts,
-  CAST(ROUND(TRY_DIVIDE(
-    COALESCE(SUM(gross_value) FILTER (WHERE procurement_method = 'Limited'), 0),
-    SUM(gross_value) FILTER (WHERE procurement_method <> 'Not published')
-  ), 4) AS DECIMAL(5, 4)) AS limited_share_of_value
-FROM workspace.gold.procurement_method_mix
-GROUP BY department
+  contracts,
+  method_published,
+  CAST(ROUND(TRY_DIVIDE(method_published, contracts), 4) AS DECIMAL(5, 4))
+    AS method_published_share,
+  limited_contracts,
+  CAST(ROUND(TRY_DIVIDE(limited_contracts, method_published), 4)
+    AS DECIMAL(5, 4)) AS limited_share_of_contracts,
+  CAST(ROUND(TRY_DIVIDE(limited_gross_value, method_published_gross_value), 4)
+    AS DECIMAL(5, 4)) AS limited_share_of_value,
+  FORMAT_STRING(
+    'Share of the %d of %d contracts (%.1f%%) that publish a procurement method',
+    method_published,
+    contracts,
+    ROUND(100 * TRY_DIVIDE(method_published, contracts), 1)
+  ) AS coverage
+FROM totals
 ORDER BY department;
 
 

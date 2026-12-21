@@ -192,6 +192,11 @@ def procurement_method_mix(contracts: DataFrame) -> DataFrame:
     value is net, so the table adds up to silver. share_of_value is the
     method's share of the year's gross_value. Shares are of every contract in
     the department's year, including those whose method is not published.
+
+    Coverage: most rows don't publish a method (8,123 of 8,579 in the raw
+    files, 94.7%). The "Not published" row's share_of_contracts is the part of
+    the year with no method; read every other share next to it. See
+    docs/DECISIONS.md, "How much of the data has a procurement method".
     """
     year = Window.partitionBy("department", "financial_year")
     return (

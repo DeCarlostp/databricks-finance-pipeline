@@ -297,11 +297,36 @@ share is worked out from).
 
 Departments spell the same method in different ways. Gold merges spellings that
 differ only in case, and `Select` with `Selective`. A blank becomes
-`Not published`, which is most rows: 7738 of 8191 in the real files. Two values
-are kept as published, because their meaning isn't certain: `N/A` (Energy, 4
-rows) and `Limited Market` (Police, 1 row). The dashboard's limited tender
-share counts only `Limited` and divides by the contracts that publish a
-method. The query also shows how many contracts that is.
+`Not published`, which is most rows: 7738 of 8191 in silver. Two values are kept
+as published, because their meaning isn't certain: `N/A` (Energy, 4 rows) and
+`Limited Market` (Police, 1 row). The `Limited Market` row has a limited
+tendering reason filled in, as every `Limited` row does, but it stays as
+published and the limited tender share doesn't count it.
+
+### How much of the data has a procurement method
+
+In the raw files, 8,123 of 8,579 rows (94.7%) have no procurement method: the
+departments publish those rows with the method blank. In all four files, no
+column whose name mentions tender, offer or procurement fills the gap:
+
+| File | Rows | Method filled | Limited tender reason filled | Number of offers sought filled |
+|---|---|---|---|---|
+| Environment | 940 | 52 | 11 | 0 |
+| Energy | 167 | 21 | 2 | 0 |
+| Police | 2523 | 71 | 35 | 4 |
+| Housing | 4949 | 312 | 137 | 13 |
+
+The limited tender reason is never filled on a row where the method is blank,
+in any file, so it can't stand in for the method. Number of offers sought is
+filled on 17 rows, some of them free text. In Police, 4 rows marked `Open` or
+`Select` have text in the reason column, which looks like a note in the wrong
+column. They don't change the limited count.
+
+So any share of procurement methods describes about one contract in twenty.
+The dashboard's limited tender query divides by the contracts that publish a
+method and puts that coverage, `method_published_share`, next to each share.
+In `gold.procurement_method_mix`, the `Not published` row's
+`share_of_contracts` is the part of the year with no method.
 
 ### No supplier names in gold
 
