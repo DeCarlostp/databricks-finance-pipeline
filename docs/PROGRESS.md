@@ -2,6 +2,34 @@
 
 Newest entry at the top. Every PR adds one.
 
+## 21/12/2026 · P1-D Governance and README draft
+
+- Added `src/finpipe/governance.py`: a comment for every bronze, silver and
+  gold table and every gold column, and the tags `layer`, `source`, `licence`
+  and `contains_sole_traders` (true on bronze and silver, false on gold).
+  `plan()` compares them with what the catalog holds and returns only the SQL
+  for what differs.
+- Added `notebooks/04_governance.py`. It reads the catalog's
+  `information_schema`, runs the plan, then reads again and stops if anything
+  still differs. A second run prints `0 statement(s) to run`. Its last cell
+  tries a column mask on `silver.contracts.supplier_abn` (only `engineers`
+  see it) in a `try` block.
+- Added `sql/grants.sql`, the role design as SQL, run by no notebook:
+  engineers read and write bronze and silver and read gold, analysts read
+  gold only. Engineers also get read and write on the `bronze.landing`
+  volume, which the brief didn't list.
+- Drafted `README.md` for reviewers, with the real numbers and
+  `[SCREENSHOT: ...]` and `[DIAGRAM LINK]` markers to fill in.
+- 31 new tests: every gold column comment matches a built gold column, every
+  comment survives the SQL parser, the comment statements run on local
+  Spark, the plan is empty when the catalog matches and changes only what
+  differs, the mask's logic, and the grants file against the role design.
+  209 in all.
+- Not run in Databricks yet. The mask's outcome in DECISIONS.md is marked
+  "not run yet" until it is.
+- Next: run 04 in Databricks and record the mask outcome, add the
+  screenshots, then P1-E (job and schedule, with 04 after 03).
+
 ## 21/12/2026 · P1-C Gold
 
 - Added `src/finpipe/gold.py`: four gold tables built from `silver.contracts`.
@@ -105,13 +133,29 @@ Newest entry at the top. Every PR adds one.
 - [x] P1-B · Silver: conform department layouts to one schema, quality rules,
       quarantine table
 - [x] P1-C · Gold: reporting tables + SQL dashboard queries (dashboard built by hand)
-- [ ] P1-D · Unity Catalog grants as SQL, lineage screenshots
+- [x] P1-D · Unity Catalog comments, tags and grants as SQL (lineage
+      screenshots still to add to the README)
 - [ ] P1-E · Deploy and schedule the job
-- [ ] P1-F · README for reviewers
+- [ ] P1-F · README for reviewers (draft in P1-D)
 
 ## Lessons
 
 (newest first)
+
+### 21/12/2026 · P1-D Governance
+
+- `COMMENT ON` with the same text leaves the same comment, but it can still
+  add a version to the table's history. For a second run to change nothing,
+  the notebook compares with the catalog first and only runs what differs.
+- A mask on one column covers one copy of the data. The same ABNs are in
+  quarantine, both parsed and inside the JSON of the bronze row, and in
+  bronze. Deciding who can see ABNs means listing every table that holds
+  them; here the grants do most of the work.
+- Don't print what you're protecting. The first draft of the mask check
+  showed a few ABN values to prove the mask worked; counts prove it as well.
+- A grants file that can't be run here can still be tested as text: the test
+  reads it and checks the role design, so a change that gives analysts
+  silver fails CI.
 
 ### 21/12/2026 · P1-C Gold
 

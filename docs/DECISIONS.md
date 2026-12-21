@@ -357,3 +357,102 @@ The original plan had a budget against actual table. None of the four sources
 publish budgets, so there is nothing to compare actual spend against. A table
 with a made-up or mismatched budget would look like a finding without being
 one, so it was dropped.
+
+## Governance (P1-D)
+
+### Why comments and tags come from code
+
+The comments on every table and gold column, and the four tags, are written
+in `src/finpipe/governance.py` and applied by `notebooks/04_governance.py`.
+Text typed into Catalog Explorer can't be reviewed in a PR, and it may be
+lost without a trace when a table is replaced. In the repo it is reviewed with the
+code it describes, and a test checks that every documented gold column is a
+real column of the table as `gold.py` builds it, so a renamed column fails CI.
+
+Tags on every table:
+
+| Tag | bronze | silver | gold |
+|---|---|---|---|
+| `layer` | `bronze` | `silver` | `gold` |
+| `source` | `QLD contract disclosures` | same | same |
+| `licence` | `CC BY 4.0` | same | same |
+| `contains_sole_traders` | `true` | `true` | `false` |
+
+`contains_sole_traders` is true on both silver tables. Quarantine has
+supplier names and ABNs too, in its own columns and inside `_bronze_row`.
+
+### Why the notebook compares before it writes
+
+Running `COMMENT ON` with the same text twice leaves the same comment, but it
+can still add a version to the table's history. The notebook reads what the
+catalog holds now from `information_schema` (tables, columns, table_tags), and
+`plan()` returns only the statements for comments and tags that differ. A
+second run prints `0 statement(s) to run` and runs nothing. After running, the
+notebook reads the catalog again and stops if anything still differs.
+
+Tags whose keys aren't in `governance.py` are left alone, so a tag added by
+hand stays. If a table is missing, the notebook stops and says to run 01 to 03
+first.
+
+Silver and gold are replaced on every run (`overwrite` with
+`overwriteSchema`). That may clear table and column comments; it wasn't
+checked before this PR. The notebook doesn't depend on the answer: run it
+after 03_gold and it puts back whatever is gone. The first run after a
+rebuild says how many statements it needed, which answers the question. The
+job in P1-E will run 04 after 03.
+
+### Why the grants are a SQL file nobody runs yet
+
+Free Edition has one user, and the groups `engineers` and `analysts` may not
+exist there. A `GRANT` to a missing group fails, so a notebook that ran
+`sql/grants.sql` would fail on every run. The file records the design and can
+be run in a workspace that has the groups. A test reads it and checks the
+design: engineers get `USE SCHEMA`, `SELECT` and `MODIFY` on bronze and
+silver and `SELECT` on gold; analysts get `SELECT` on gold and nothing on
+bronze or silver; every grant has a comment above it.
+
+Two choices in it:
+
+- Grants are on schemas, not tables, so a new department layout in bronze
+  doesn't need a new grant.
+- Engineers also get `READ VOLUME` and `WRITE VOLUME` on `bronze.landing`,
+  because they upload the raw files. The brief didn't list it, but without it
+  nobody but the owner could load a file.
+
+`MODIFY` on bronze allows `DELETE` and `UPDATE`. Bronze stays append only
+because the loader only appends; the grant doesn't enforce it. Setting
+`delta.appendOnly = true` on the bronze tables would; that's a possible next
+step.
+
+### The column mask on supplier_abn
+
+The notebook's last cell tries one thing: a SQL function
+`silver.mask_supplier_abn`, set as the mask on `silver.contracts.supplier_abn`.
+Members of `engineers` see the ABN. Anyone else sees `[masked]` where there is
+an ABN and null where the source published none. A mask that returned null
+for everyone would make a hidden ABN look like one that was never published.
+The cell runs in a `try` block: if Free Edition refuses, it prints the error
+and the notebook still succeeds. The check after it prints counts only, never
+an ABN.
+
+Outcome: **not run yet.** This PR was written without access to the
+workspace. After the first run, replace this paragraph with what the
+notebook printed: either that the mask was applied, with the masked /
+not_published / visible counts, or the error. Also record whether 02_silver
+still runs with the mask on, since it replaces `silver.contracts`.
+
+What the mask doesn't cover, even when it works:
+
+- `silver.contracts_quarantine` has the same ABNs in `supplier_abn`,
+  `raw_supplier_abn` and inside the JSON in `_bronze_row`.
+- `bronze.contracts_energy` has them as published.
+
+For analysts the grants are what keeps these out of reach: they have nothing
+on bronze or silver. The mask matters for someone who can read silver but
+isn't an engineer, which this design doesn't have yet. It's here to show the
+mechanism, and to find out whether Free Edition allows it.
+
+While the mask is on, the workspace's only user isn't in `engineers`, so they
+see `[masked]` too. Gold doesn't use ABNs (suppliers are matched on name), so
+gold is unaffected. To remove it:
+`ALTER TABLE workspace.silver.contracts ALTER COLUMN supplier_abn DROP MASK`.
