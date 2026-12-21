@@ -1,10 +1,14 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "4"
+# ///
 # MAGIC %md
 # MAGIC # 02 Silver
 # MAGIC Rebuilds `silver.contracts` and `silver.contracts_quarantine` from every
 # MAGIC bronze table. Both tables are replaced on each run; bronze is only read.
 # MAGIC
-# MAGIC Serverless environment: `environment.yml` at the repo root (version 4).
+# MAGIC Serverless environment: version 4, pinned in the header of this file.
 
 # COMMAND ----------
 

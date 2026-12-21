@@ -2,6 +2,40 @@
 
 Newest entry at the top. Every PR adds one.
 
+## 21/12/2026 · P1-C Gold
+
+- Added `src/finpipe/gold.py`: four gold tables built from `silver.contracts`.
+  `spend_by_department_year` (gross, credits, net and $0 counts per
+  Queensland financial year), `spend_by_category_band`,
+  `procurement_method_mix` and `supplier_concentration`. Money is
+  DECIMAL(18,2), shares DECIMAL(5,4). No gold table has a supplier name.
+- Value shares use gross value, because a share of net value went past 100%
+  in a year with large credits. `procurement_method_mix` has a `gross_value`
+  column for this, and `spend_by_category_band` has `size_band_order` for
+  sorting.
+- Added `notebooks/03_gold.py`. It rebuilds gold, reads it back and stops if
+  any department's contracts or net value differ from silver in any of the
+  three tables that add up to silver.
+- Every notebook now pins serverless environment 4 in its header.
+  `environment.yml` is removed, and `tests/test_environment.py` checks each
+  header against the `pyspark` pin.
+- Added `dashboards/queries.sql`: four queries on gold tables for the
+  dashboard, which will be built by hand.
+- Added `scripts/check_gold_on_raw.py`. On the real files every gold table
+  reconciles with silver (8191 contracts, $2,439,543,143.25 net), and all four
+  dashboard queries run on local Spark.
+- 12-row fixture and 57 new tests: financial year edges, size band edges,
+  credits, $0 values, shares, concentration, no supplier names, and
+  reconciliation, including bronze to gold from the silver fixtures.
+- After review: checked how much of the data has a procurement method. In
+  the raw files 8,123 of 8,579 rows (94.7%) have none, and no column about
+  tenders, offers or procurement fills the gap. Recorded in DECISIONS.md. The
+  limited tender query now puts `method_published_share` and a `coverage`
+  sentence next to each share, and the `procurement_method_mix` docs say how
+  to read the shares. `Limited Market` stays as published.
+- Next: run 03_gold in Databricks, build the dashboard, then P1-D (grants and
+  lineage).
+
 ## 21/12/2026 · P1-B Silver: $0 contracts
 
 - `value_is_zero` is now a warning called `value_not_stated`, so a $0 row stays
@@ -70,7 +104,7 @@ Newest entry at the top. Every PR adds one.
 - [x] P1-A · Bronze: read each raw CSV as-is, add _source_file and _loaded_at
 - [x] P1-B · Silver: conform department layouts to one schema, quality rules,
       quarantine table
-- [ ] P1-C · Gold: reporting tables + SQL dashboard
+- [x] P1-C · Gold: reporting tables + SQL dashboard queries (dashboard built by hand)
 - [ ] P1-D · Unity Catalog grants as SQL, lineage screenshots
 - [ ] P1-E · Deploy and schedule the job
 - [ ] P1-F · README for reviewers
@@ -78,6 +112,25 @@ Newest entry at the top. Every PR adds one.
 ## Lessons
 
 (newest first)
+
+### 21/12/2026 · P1-C Gold
+
+- A share of a net total can go past 100%. One year with credits almost as
+  large as its contracts turned a 60% share into 5087%, which also overflows
+  DECIMAL(5,4). Working the fixture's expected values out by hand found this
+  before any code ran.
+- A `Column` can't be built at import time in open source PySpark: it needs a
+  running SparkContext. Module-level `F.col(...)` constants fail when the test
+  file is collected, so they became small functions.
+- The gold check reads the tables back from the catalog before comparing them
+  with silver, so it checks what was written, not what was worked out in
+  memory.
+- Before reporting a share, check how much of the data it covers. The limited
+  tender share looked like a finding, but it describes about one contract in
+  twenty, because most rows have no procurement method.
+- A setting in a separate file has to be picked in the UI before it applies,
+  so the repo can't show whether it's in use. A header in the notebook file
+  travels with the notebook, and a test can read it.
 
 ### 21/12/2026 · P1-B Silver: $0 contracts
 

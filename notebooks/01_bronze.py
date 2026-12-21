@@ -1,11 +1,15 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "4"
+# ///
 # MAGIC %md
 # MAGIC # 01 Bronze
 # MAGIC Appends each new CSV in the `bronze.landing` volume to the bronze table
 # MAGIC for its department layout. Files already loaded are skipped, so it is safe
 # MAGIC to run again.
 # MAGIC
-# MAGIC Serverless environment: `environment.yml` at the repo root (version 4).
+# MAGIC Serverless environment: version 4, pinned in the header of this file.
 
 # COMMAND ----------
 
