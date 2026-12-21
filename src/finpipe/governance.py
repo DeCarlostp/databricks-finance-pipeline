@@ -10,6 +10,7 @@ The grants are not here: they are in ``sql/grants.sql`` and are not run by any
 notebook, because Free Edition has one user and no groups to grant to.
 """
 
+import hashlib
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
@@ -284,6 +285,53 @@ def set_tags_sql(catalog: str, doc: TableDoc, keys: Iterable[str]) -> str:
     )
 
 
+# --- the column mask on silver.contracts.supplier_abn ------------------------
+
+ENGINEERS = "engineers"
+ABN_MASK_FUNCTION = "mask_supplier_abn"
+MASKED = "[masked]"
+MASKED_COLUMN = ("silver", "contracts", "supplier_abn")
+
+# Members of the engineers group see the ABN. Everyone else sees [masked] where
+# there is an ABN, and null where the source published none, so a hidden ABN
+# and a missing one can still be told apart.
+_MASK_BODY = (
+    "CASE WHEN abn IS NULL THEN NULL "
+    f"WHEN is_account_group_member({sql_string(ENGINEERS)}) THEN abn "
+    f"ELSE {sql_string(MASKED)} END"
+)
+# The function's comment ends with a fingerprint of its body. The catalog may
+# store the body in its own format, but it keeps the comment as written, so
+# comparing comments says whether the function in the catalog is this one.
+MASK_FUNCTION_COMMENT = (
+    "Shows supplier_abn only to the engineers group: some suppliers may be "
+    f"sole traders. Body {hashlib.sha256(_MASK_BODY.encode()).hexdigest()[:12]}."
+)
+
+
+def mask_function_name(catalog: str) -> str:
+    """catalog.silver.mask_supplier_abn, unquoted, as information_schema has it."""
+    return f"{catalog}.silver.{ABN_MASK_FUNCTION}"
+
+
+def create_mask_function_sql(catalog: str) -> str:
+    return (
+        f"CREATE OR REPLACE FUNCTION "
+        f"{identifier(catalog, 'silver', ABN_MASK_FUNCTION)}(abn STRING) "
+        f"RETURNS STRING COMMENT {sql_string(MASK_FUNCTION_COMMENT)} "
+        f"RETURN {_MASK_BODY}"
+    )
+
+
+def set_mask_sql(catalog: str) -> str:
+    schema, table, column = MASKED_COLUMN
+    return (
+        f"ALTER TABLE {identifier(catalog, schema, table)} "
+        f"ALTER COLUMN {identifier(column)} "
+        f"SET MASK {identifier(catalog, 'silver', ABN_MASK_FUNCTION)}"
+    )
+
+
 # --- what the catalog says now, and what to change ---------------------------
 
 TableKey = tuple[str, str]  # (schema, table)
@@ -296,6 +344,10 @@ class Current:
     table_comments: dict[TableKey, str | None]  # also says which tables exist
     column_comments: dict[tuple[str, str, str], str | None]
     tags: dict[TableKey, dict[str, str]]
+    # (schema, table, column) -> mask function as catalog.schema.name
+    masks: dict[tuple[str, str, str], str] = field(default_factory=dict)
+    # (schema, function name) -> the function's comment
+    functions: dict[tuple[str, str], str | None] = field(default_factory=dict)
 
 
 SCHEMAS = ("bronze", "silver", "gold")
@@ -318,13 +370,26 @@ def current_queries(catalog: str) -> dict[str, str]:
             f"SELECT schema_name, table_name, tag_name, tag_value "
             f"FROM {info}.table_tags WHERE schema_name IN ({schemas})"
         ),
+        "masks": (
+            f"SELECT table_schema, table_name, column_name, mask_catalog, "
+            f"mask_schema, mask_name FROM {info}.column_masks "
+            f"WHERE table_schema IN ({schemas})"
+        ),
+        "functions": (
+            f"SELECT routine_schema, routine_name, comment FROM {info}.routines "
+            f"WHERE routine_schema IN ({schemas})"
+        ),
     }
 
 
 def current_from_rows(
-    tables: Iterable[tuple], columns: Iterable[tuple], tags: Iterable[tuple]
+    tables: Iterable[tuple],
+    columns: Iterable[tuple],
+    tags: Iterable[tuple],
+    masks: Iterable[tuple] = (),
+    functions: Iterable[tuple] = (),
 ) -> Current:
-    """Build :class:`Current` from the rows of the three queries, as tuples."""
+    """Build :class:`Current` from the rows of the queries, as tuples."""
     tag_map: dict[TableKey, dict[str, str]] = {}
     for schema, table, name, value in tags:
         tag_map.setdefault((schema, table), {})[name] = value
@@ -332,6 +397,8 @@ def current_from_rows(
         table_comments={(s, t): c for s, t, c in tables},
         column_comments={(s, t, col): c for s, t, col, c in columns},
         tags=tag_map,
+        masks={(s, t, col): f"{mc}.{ms}.{mn}" for s, t, col, mc, ms, mn in masks},
+        functions={(s, name): c for s, name, c in functions},
     )
 
 
@@ -356,7 +423,7 @@ def missing_columns(current: Current, docs: Iterable[TableDoc] = DOCS) -> list[s
 
 
 def plan(catalog: str, current: Current, docs: Iterable[TableDoc] = DOCS) -> list[str]:
-    """The statements that make the catalog match ``docs``, and nothing else.
+    """The comment and tag statements that make the catalog match ``docs``.
 
     A comment or tag that already has the right value gives no statement, so
     when the catalog already matches the plan is empty. Tables or columns that
@@ -383,31 +450,21 @@ def plan(catalog: str, current: Current, docs: Iterable[TableDoc] = DOCS) -> lis
     return statements
 
 
-# --- the column mask (tried once, may be refused on Free Edition) ------------
+def mask_plan(catalog: str, current: Current) -> list[str]:
+    """The statements that put the ABN mask on silver.contracts.supplier_abn.
 
-ENGINEERS = "engineers"
-ABN_MASK_FUNCTION = "mask_supplier_abn"
-MASKED = "[masked]"
-_MASK_COMMENT = (
-    "Shows supplier_abn only to the engineers group: some suppliers may be "
-    "sole traders."
-)
-
-
-def abn_mask_sql(catalog: str) -> list[str]:
-    """Create the mask function and put it on silver.contracts.supplier_abn.
-
-    Members of the engineers group see the ABN. Everyone else sees [masked]
-    where there is an ABN, and null where the source published none, so a
-    hidden ABN and a missing one can still be told apart.
+    Empty when the function in the catalog is this version (its comment
+    matches) and the column already has it as its mask. Rebuilding silver
+    replaces silver.contracts, which may remove the mask; the next run puts it
+    back. Nothing if silver.contracts isn't in the catalog.
     """
-    function = identifier(catalog, "silver", ABN_MASK_FUNCTION)
-    return [
-        f"CREATE OR REPLACE FUNCTION {function}(abn STRING) RETURNS STRING "
-        f"COMMENT {sql_string(_MASK_COMMENT)} "
-        f"RETURN CASE WHEN abn IS NULL THEN NULL "
-        f"WHEN is_account_group_member({sql_string(ENGINEERS)}) THEN abn "
-        f"ELSE {sql_string(MASKED)} END",
-        f"ALTER TABLE {identifier(catalog, 'silver', 'contracts')} "
-        f"ALTER COLUMN `supplier_abn` SET MASK {function}",
-    ]
+    schema, table, _ = MASKED_COLUMN
+    if (schema, table) not in current.table_comments:
+        return []
+    statements = []
+    function = mask_function_name(catalog)
+    if current.functions.get(("silver", ABN_MASK_FUNCTION)) != MASK_FUNCTION_COMMENT:
+        statements.append(create_mask_function_sql(catalog))
+    if current.masks.get(MASKED_COLUMN, "").lower() != function.lower():
+        statements.append(set_mask_sql(catalog))
+    return statements

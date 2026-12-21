@@ -426,20 +426,50 @@ step.
 
 ### The column mask on supplier_abn
 
-The notebook's last cell tries one thing: a SQL function
-`silver.mask_supplier_abn`, set as the mask on `silver.contracts.supplier_abn`.
-Members of `engineers` see the ABN. Anyone else sees `[masked]` where there is
-an ABN and null where the source published none. A mask that returned null
-for everyone would make a hidden ABN look like one that was never published.
-The cell runs in a `try` block: if Free Edition refuses, it prints the error
-and the notebook still succeeds. The check after it prints counts only, never
-an ABN.
+`04_governance` puts a mask on `silver.contracts.supplier_abn`: a SQL
+function, `silver.mask_supplier_abn`. Members of `engineers` see the ABN.
+Anyone else sees `[masked]` where there is an ABN and null where the source
+published none. A mask that returned null for everyone would make a hidden
+ABN look like one that was never published.
+
+`02_silver` replaces `silver.contracts` on every run, which may remove the
+mask, or may fail because the mask is there. So the mask is part of the
+plan, like the comments. The notebook reads `information_schema.column_masks`
+and `information_schema.routines`, and `mask_plan()` returns:
+
+- `CREATE OR REPLACE FUNCTION` when the function is missing or is an older
+  version. The function's comment ends with a fingerprint of its body
+  (`Body` and 12 hex characters). The catalog may store the body in its own
+  format, but it keeps the comment as written, so comparing comments says
+  whether the function is this version.
+- `SET MASK` when the column has no mask or another one, for example after
+  02_silver has replaced the table.
+- Nothing when both are in place, so a second run changes nothing.
+
+The mask statements are counted with the comments and tags in the
+`statement(s) to run` line. They run after the comments and tags, in a `try`
+block: if Free Edition refuses, the notebook prints the error and still
+succeeds, because the comments and tags matter more than the mask. If the
+two `information_schema` views can't be read, the notebook says so and runs
+the mask statements every time, which is safe but isn't idempotent. The
+check after it prints counts only, never an ABN.
+
+Run order: `01_bronze` -> `02_silver` -> `03_gold` -> `04_governance`. Each
+notebook's header says so, and a test checks it. Between a silver rebuild and
+the next 04 run, ABNs may be unmasked in silver. The job in P1-E runs 04
+straight after 03, which keeps that window to a few minutes.
 
 Outcome: **not run yet.** This PR was written without access to the
 workspace. After the first run, replace this paragraph with what the
-notebook printed: either that the mask was applied, with the masked /
-not_published / visible counts, or the error. Also record whether 02_silver
-still runs with the mask on, since it replaces `silver.contracts`.
+notebook printed: either that the mask is on, with the masked /
+not_published / visible counts, or the error. Then run 02_silver and 04
+again and record whether 02_silver still runs with the mask on, and whether
+04 had to set the mask again.
+
+If 02_silver fails with the mask on, putting the mask back in 04 doesn't
+help, because the rebuild never happens. Then 02_silver would have to drop
+the mask before it writes, and 04 would put it back. That isn't built yet,
+because it depends on what Databricks does.
 
 What the mask doesn't cover, even when it works:
 
@@ -456,3 +486,18 @@ While the mask is on, the workspace's only user isn't in `engineers`, so they
 see `[masked]` too. Gold doesn't use ABNs (suppliers are matched on name), so
 gold is unaffected. To remove it:
 `ALTER TABLE workspace.silver.contracts ALTER COLUMN supplier_abn DROP MASK`.
+
+### Why the dashboard compares departments, not years
+
+`dashboards/queries.sql` now holds the four queries the dashboard runs, copied
+from it. The P1-C queries charted net spend and supplier concentration over
+financial years. Each department's file covers a different period, so a line
+over years showed when files were published, not a trend. The dashboard
+shows one total per department, and for concentration each department's
+main reporting year (the one with the most suppliers). The design, the build
+steps and a check value for every query are in `docs/DASHBOARD.md`. Every
+check value there matches gold built locally from the four raw files.
+
+Query 4 uses `QUALIFY`, which Databricks SQL has and open source Spark 4.0
+doesn't, so the local check skips it. The same query written as a subquery
+gave the check values in DASHBOARD.md.

@@ -51,8 +51,9 @@ Databricks SQL dashboard (dashboards/queries.sql)
 - **Unity Catalog** holds all of it in the Free Edition's default catalog,
   `workspace`. `notebooks/04_governance.py` writes a comment on every table
   and every gold column and tags each table with its layer, source, licence
-  and whether it may contain sole traders. `sql/grants.sql` sets out the role
-  design.
+  and whether it may contain sole traders. It also masks `supplier_abn` in
+  `silver.contracts` for anyone outside the `engineers` group.
+  `sql/grants.sql` sets out the role design.
 
 The transformations are plain Python functions in `src/finpipe/` that take
 and return DataFrames. The notebooks are thin wrappers around them, so the
@@ -149,8 +150,9 @@ ones:
   gives engineers read and write on bronze and silver and read on gold, and
   analysts read on gold only, since bronze and silver hold names and ABNs. A
   test checks the file follows that design. The governance notebook also
-  tries a column mask on `supplier_abn`, and carries on if Free Edition
-  refuses it.
+  puts a column mask on `supplier_abn` and checks it on every run, because
+  rebuilding silver may remove it. If Free Edition refuses the mask, the
+  notebook prints the error and carries on.
 - **Pinned environment.** Each notebook's header pins serverless environment
   4 (Spark 4.0), and a test keeps it in line with the `pyspark` pin.
 
@@ -180,11 +182,15 @@ In Databricks Free Edition:
 2. Run `notebooks/01_bronze.py` once. It creates the `bronze.landing` volume
    and stops, asking for files.
 3. Upload the four CSVs to `/Volumes/workspace/bronze/landing`.
-4. Run `01_bronze`, `02_silver`, `03_gold` and `04_governance` in order.
-   Each takes a `catalog` widget, `workspace` by default. 01 to 03 are
-   safe to run twice. 04 is written to change nothing on a second run, but
-   it hasn't been run in Databricks yet.
+4. Run the notebooks in this order: `01_bronze` -> `02_silver` ->
+   `03_gold` -> `04_governance`. Each takes a `catalog` widget, `workspace`
+   by default. 02 and 03 replace their tables, which may clear comments and
+   the ABN mask, so run 04 after every rebuild; it puts back whatever is
+   missing. 01 to 03 are safe to run twice. 04 is written to change nothing
+   on a second run, but it hasn't been run in Databricks yet.
 5. Build the dashboard from the queries in `dashboards/queries.sql`.
+   [`docs/DASHBOARD.md`](docs/DASHBOARD.md) explains the design and the
+   build steps, with check values for every query.
 
 Scheduling these as a job comes in a later step. CI (GitHub Actions) runs
 ruff and the tests on every pull request.
@@ -209,8 +215,8 @@ this repo.
 src/finpipe/       bronze.py, silver.py, gold.py, rules.py, schema.py, governance.py
 notebooks/         01_bronze, 02_silver, 03_gold, 04_governance
 sql/grants.sql     role design (not run)
-dashboards/        dashboard queries
+dashboards/        the dashboard's four queries
 scripts/           profile and check the real files locally
 tests/             pytest, local Spark, fixtures per layout
-docs/              PROGRESS.md (log and lessons), DECISIONS.md, SOURCES.md
+docs/              PROGRESS.md (log and lessons), DECISIONS.md, SOURCES.md, DASHBOARD.md
 ```

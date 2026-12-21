@@ -5,6 +5,9 @@
 # ///
 # MAGIC %md
 # MAGIC # 01 Bronze
+# MAGIC Run order: 01_bronze -> 02_silver -> 03_gold -> 04_governance.
+# MAGIC **01_bronze** loads new files; then run 02, 03 and 04.
+# MAGIC
 # MAGIC Appends each new CSV in the `bronze.landing` volume to the bronze table
 # MAGIC for its department layout. Files already loaded are skipped, so it is safe
 # MAGIC to run again.

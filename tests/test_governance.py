@@ -233,17 +233,108 @@ def test_current_queries_read_only_the_pipeline_schemas():
 
 # --- column mask -------------------------------------------------------------
 
+MASK_KEY = ("silver", "contracts", "supplier_abn")
 
-def test_abn_mask_sql():
-    create, apply = governance.abn_mask_sql(CATALOG)
-    assert create.startswith(
-        "CREATE OR REPLACE FUNCTION `workspace`.`silver`.`mask_supplier_abn`"
+
+def masked_current():
+    """Comments and tags match, and the mask is on with this function version."""
+    current = matching_current()
+    current.masks[MASK_KEY] = "workspace.silver.mask_supplier_abn"
+    current.functions[("silver", "mask_supplier_abn")] = (
+        governance.MASK_FUNCTION_COMMENT
     )
-    assert "is_account_group_member('engineers')" in create
-    assert apply == (
+    return current
+
+
+def test_mask_statements():
+    assert governance.create_mask_function_sql(CATALOG).startswith(
+        "CREATE OR REPLACE FUNCTION `workspace`.`silver`.`mask_supplier_abn`"
+        "(abn STRING) RETURNS STRING COMMENT "
+    )
+    assert "is_account_group_member('engineers')" in (
+        governance.create_mask_function_sql(CATALOG)
+    )
+    assert governance.set_mask_sql(CATALOG) == (
         "ALTER TABLE `workspace`.`silver`.`contracts` ALTER COLUMN "
         "`supplier_abn` SET MASK `workspace`.`silver`.`mask_supplier_abn`"
     )
+
+
+def test_mask_plan_on_a_new_catalog_creates_and_sets():
+    assert governance.mask_plan(CATALOG, matching_current()) == [
+        governance.create_mask_function_sql(CATALOG),
+        governance.set_mask_sql(CATALOG),
+    ]
+
+
+def test_mask_plan_is_empty_when_the_mask_is_on():
+    """The second run in a row: nothing to do."""
+    assert governance.mask_plan(CATALOG, masked_current()) == []
+
+
+def test_mask_plan_puts_the_mask_back_after_a_silver_rebuild():
+    """02_silver replaces silver.contracts: the function stays, the mask may go."""
+    current = masked_current()
+    del current.masks[MASK_KEY]
+    assert governance.mask_plan(CATALOG, current) == [governance.set_mask_sql(CATALOG)]
+
+
+def test_mask_plan_replaces_another_mask_or_an_old_function():
+    current = masked_current()
+    current.masks[MASK_KEY] = "workspace.silver.some_other_mask"
+    assert governance.mask_plan(CATALOG, current) == [governance.set_mask_sql(CATALOG)]
+
+    current = masked_current()
+    current.functions[("silver", "mask_supplier_abn")] = "an older version"
+    assert governance.mask_plan(CATALOG, current) == [
+        governance.create_mask_function_sql(CATALOG)
+    ]
+
+
+def test_mask_plan_ignores_case_in_the_function_name():
+    current = masked_current()
+    current.masks[MASK_KEY] = "Workspace.Silver.MASK_SUPPLIER_ABN"
+    assert governance.mask_plan(CATALOG, current) == []
+
+
+def test_mask_plan_waits_for_silver():
+    current = matching_current()
+    del current.table_comments[("silver", "contracts")]
+    assert governance.mask_plan(CATALOG, current) == []
+
+
+def test_mask_function_comment_changes_with_its_body():
+    """The fingerprint is how the plan spots a changed function."""
+    digest = governance.MASK_FUNCTION_COMMENT.rsplit("Body ", 1)[1].rstrip(".")
+    assert len(digest) == 12
+    assert digest in governance.create_mask_function_sql(CATALOG)
+
+
+def test_current_from_rows_reads_masks_and_functions():
+    current = governance.current_from_rows(
+        tables=[],
+        columns=[],
+        tags=[],
+        masks=[
+            (
+                "silver",
+                "contracts",
+                "supplier_abn",
+                "workspace",
+                "silver",
+                "mask_supplier_abn",
+            )
+        ],
+        functions=[("silver", "mask_supplier_abn", "c")],
+    )
+    assert current.masks == {MASK_KEY: "workspace.silver.mask_supplier_abn"}
+    assert current.functions == {("silver", "mask_supplier_abn"): "c"}
+
+
+def test_mask_queries():
+    queries = governance.current_queries(CATALOG)
+    assert "FROM `workspace`.`information_schema`.column_masks" in queries["masks"]
+    assert "FROM `workspace`.`information_schema`.routines" in queries["functions"]
 
 
 @pytest.mark.parametrize(
@@ -258,7 +349,7 @@ def test_abn_mask_sql():
 def test_abn_mask_logic(spark, engineer, abn, seen):
     """The mask's CASE expression, with the group check replaced by a constant
     (is_account_group_member exists only in Databricks)."""
-    create = governance.abn_mask_sql(CATALOG)[0]
+    create = governance.create_mask_function_sql(CATALOG)
     body = create.split(" RETURN ", 1)[1].replace(
         "is_account_group_member('engineers')", str(engineer).lower()
     )
@@ -318,3 +409,16 @@ def test_grants_file_is_not_run_by_a_notebook():
             if not line.lstrip().startswith("#")
         ]
         assert not any("grants" in line for line in code), notebook.name
+
+
+def test_every_notebook_states_the_run_order():
+    order = "# MAGIC Run order: 01_bronze -> 02_silver -> 03_gold -> 04_governance."
+    notebooks = sorted((GRANTS.parent.parent / "notebooks").glob("*.py"))
+    assert [n.stem for n in notebooks] == [
+        "01_bronze",
+        "02_silver",
+        "03_gold",
+        "04_governance",
+    ]
+    for notebook in notebooks:
+        assert order in notebook.read_text(), notebook.name

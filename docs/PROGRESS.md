@@ -2,6 +2,30 @@
 
 Newest entry at the top. Every PR adds one.
 
+## 22/12/2026 · P1-D follow-ups: ABN mask on every run, dashboard
+
+- The ABN mask is now part of `04_governance`'s plan. `mask_plan()` reads
+  `information_schema.column_masks` and `routines` and returns
+  `CREATE OR REPLACE FUNCTION` when the function is missing or out of date
+  (its comment carries a fingerprint of its body) and `SET MASK` when the
+  column has lost its mask, for example after `02_silver` replaced the
+  table. Both are counted in the `statement(s) to run` line. A refusal is
+  still printed and doesn't stop the run.
+- Every notebook's header states the run order, 01_bronze -> 02_silver ->
+  03_gold -> 04_governance, and says what to run next. So does the README.
+  A test checks the headers.
+- Added `docs/DASHBOARD.md` (the dashboard's design, build steps and check
+  values) after a Humanizer pass. Every number and query is unchanged; two
+  sentences that overstated what is reconciled were corrected.
+- `dashboards/queries.sql` now holds the dashboard's four queries, copied
+  exactly. All check values in DASHBOARD.md match gold built locally from
+  the raw files. Query 4 uses `QUALIFY`, which open source Spark can't parse,
+  so `scripts/check_gold_on_raw.py` skips it; a subquery version gave the
+  same values.
+- 10 new tests for the mask plan and the run order. 219 in all.
+- Next: run 02 -> 03 -> 04 twice in Databricks and record the mask outcome,
+  and whether 02_silver runs with the mask on.
+
 ## 21/12/2026 · P1-D Governance and README draft
 
 - Added `src/finpipe/governance.py`: a comment for every bronze, silver and
@@ -141,6 +165,20 @@ Newest entry at the top. Every PR adds one.
 ## Lessons
 
 (newest first)
+
+### 22/12/2026 · P1-D follow-ups
+
+- Putting something back on every run fixes a rebuild that removes it, but
+  not one that fails because of it. The mask is re-applied after 02_silver,
+  but if 02_silver refuses to replace a masked table, only a change to 02
+  will fix that. The first Databricks run will tell which case this is.
+- To check a function in the catalog is the right version, compare
+  something you wrote and the catalog keeps as written. The catalog may
+  store a function's body in its own format, but not its comment, so the
+  comment carries a fingerprint of the body.
+- Databricks SQL is not open source Spark SQL. `QUALIFY` runs in the
+  dashboard and fails locally, so a local check of dashboard queries has to
+  know which ones it can't run, and say so instead of failing.
 
 ### 21/12/2026 · P1-D Governance
 
