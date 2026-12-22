@@ -1,6 +1,6 @@
 # Dashboard: design and build
 
-How the Databricks dashboard *Queensland contract disclosures: gold* was designed, built and checked, and the step-by-step plan for its second version.
+How the Databricks dashboard *Queensland contract disclosures: gold* was designed, built and checked, and the steps taken for its second version.
 
 ## Who it's for and what it must answer
 
@@ -114,11 +114,11 @@ Each department's main reporting year (the one with the most suppliers), so ther
 
 Clicking a bar applies a cross-filter (for example "Department: Police") that dims the other charts. This happened during the build. Clear it with the ✕ on the filter chip, or *Reset all to default*, before taking screenshots.
 
-## Version 2: step-by-step polish
+## Version 2: polish
 
-Each step is small and can be checked on its own. All of it uses built-in features; there are no plugins for Databricks dashboards.
+All steps are done except step 4, the custom theme. Each step is small and can be checked on its own. All of it uses built-in features; there are no plugins for Databricks dashboards.
 
-### Step 1. Headline counters
+### Step 1. Headline counters (done)
 
 Add a row of **Counter** widgets under the title, so readers see the key numbers first.
 
@@ -131,36 +131,60 @@ Add a row of **Counter** widgets under the title, so readers see the key numbers
 
 Then shrink the title box to fit its text.
 
-### Step 2. Horizontal, sorted, labelled bars
+Built with three counters: net contract value ($2.44B), contracts reported (8,191) and departments (4). The title line already gives the 388 quarantined rows, so there is no fourth counter.
+
+### Step 2. Horizontal, sorted, labelled bars (done)
 
 For charts 1, 3 and 4:
 - Swap the axes (the ⇅ button between X and Y) so bars run horizontally. Department names read more easily.
 - Sort by value, largest first.
 - Turn **Labels** on, so each bar shows its number and the axis matters less.
 
-### Step 3. Chart 2 as shares
+### Step 3. Chart 2 as shares (done)
 
 Switch the size-band chart to **100% stacked** (normalised). Each department's bar then shows the share of its value by contract size, so Housing's 57% in $10M+ is visible next to Energy's much smaller total. Chart 1 already shows the absolute amounts.
 
-### Step 4. A theme that matches the portfolio
+### Step 4. A theme that matches the portfolio (not done yet)
 
 **Settings and themes** (bottom right of the editor) → create a custom theme:
 - Single-series charts: `#0A84FF` (the portfolio site's accent).
 - Size bands: one sequential blue scale, light for small contracts to dark for $10M+, so size reads as depth instead of five unrelated colours.
 - Keep the dark background, and check text contrast stays at 4.5:1 or better.
 
-### Step 5. Number formats and axis names
+### Step 5. Number formats and axis names (done)
 
 - Value axes: currency, abbreviated ($1.9B, $500M).
 - Share axes: percent, one decimal.
 - Rename axis fields to plain words: "Net contract value", "Contract value", "% limited tender", "% of value to top 10 suppliers".
 
-### Step 6. Republish and screenshot
+As built: the value axis is abbreviated currency, named "Net Value". The two share charts show plain numbers with one decimal and "%" in the axis name. The size-band chart labels its segments with two decimals, on an axis named "% of Contract value".
+
+### Step 6. Republish and screenshot (done)
 
 1. Clear any cross-filters.
 2. **Publish** again (same settings as version 1).
 3. Take a full screenshot of the published view and one close-up per chart.
 4. Save them in `docs/images/` for the README and the portfolio site.
+
+## Version 2: the published charts
+
+The README has the full view.
+
+### Net contract value by department
+
+![Horizontal bar chart of net contract value by department, largest first: Housing $1.94B, Police $332.41M, Environment $141.15M, Energy $24.73M.](images/net_contract_value.png)
+
+### Where the money goes, by contract size
+
+![100% stacked bar chart of each department's contract value by size band. Contracts of $10M+ make up 56.81% of Housing's value and 12.41% of Police's. Energy and Environment have no $10M+ contracts: most of their value is in the $100k-1M and $1M-10M bands.](images/where_the_money_goes.png)
+
+### Limited tender share, where a method is published
+
+![Horizontal bar chart of the limited tender share among contracts that publish a procurement method: Housing 43.9% (312 of 4,947 publish a method), Police 41.4% (70 of 2,151), Environment 21.2% (52 of 931), Energy 10.5% (19 of 162).](images/limited_tender_share.png)
+
+### How concentrated is spending?
+
+![Horizontal bar chart of the share of each department's value that goes to its 10 largest suppliers in its main reporting year: Energy 68.6%, Housing 64.2%, Police 42.2%, Environment 27.8%. No supplier names are shown.](images/how_concentrated_is_spending.png)
 
 ## Checks before each publish
 

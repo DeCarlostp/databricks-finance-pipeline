@@ -2,6 +2,18 @@
 
 Newest entry at the top. Every PR adds one.
 
+## 23/12/2026 · P1-D: dashboard screenshots
+
+- Added the version 2 dashboard screenshots to `docs/images/`: the full
+  view, the four charts and the three counters.
+- The README shows the full dashboard in place of `[SCREENSHOT: dashboard]`.
+  The lineage and quarantine markers are still to fill.
+- `docs/DASHBOARD.md` shows each chart under its own heading, with alt text
+  that gives the chart's numbers. Version 2 is marked done apart from step 4,
+  the custom theme. Where the build differs from the plan, it says so: three
+  counters instead of four, and the axis names Databricks kept.
+- Next: step 4 (theme), the lineage and quarantine screenshots, then P1-E.
+
 ## 22/12/2026 · P1-D follow-ups: ABN mask on every run, dashboard
 
 - The ABN mask is now part of `04_governance`'s plan. `mask_plan()` reads

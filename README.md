@@ -121,7 +121,7 @@ Read these with care:
 
 Gold has no supplier names, only counts and shares (see below).
 
-[SCREENSHOT: dashboard]
+![The Databricks dashboard Queensland Government contract disclosures. A title line reads 8,579 rows from 4 departments, 8,191 reported, 388 quarantined with a reason. Counters show net contract value $2.44B, 8,191 contracts reported and 4 departments. Four charts follow: net contract value by department, each department's value by contract size, limited tender share where a method is published, and the share of value going to each department's top 10 suppliers.](docs/images/full_dashboard.png)
 
 ## Engineering decisions
 
