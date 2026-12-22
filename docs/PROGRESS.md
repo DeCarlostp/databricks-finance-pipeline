@@ -29,8 +29,11 @@ Newest entry at the top. Every PR adds one.
   `mask_catalog` or `mask_schema`. The query now reads `mask_name` and
   `mask_full_name()` accepts a full or bare function name. 6 new tests,
   225 in all. Results are in DECISIONS.md.
-- Next: run 02 -> 03 -> 04 twice in Databricks and record the mask outcome,
-  and whether 02_silver runs with the mask on.
+- Second Databricks run on d513e8a, after 01 -> 02 -> 03 with the mask on:
+  04 found nothing to do (`0 statement(s) to run`), the mask was still on
+  (131 masked, 8060 null, 0 visible). Overwriting silver and gold keeps
+  comments, tags and the mask on Free Edition. DECISIONS.md records it.
+- Next: P1-E, a job that runs 01 -> 02 -> 03 -> 04.
 
 ## 21/12/2026 · P1-D Governance and README draft
 
@@ -177,7 +180,8 @@ Newest entry at the top. Every PR adds one.
 - Putting something back on every run fixes a rebuild that removes it, but
   not one that fails because of it. The mask is re-applied after 02_silver,
   but if 02_silver refuses to replace a masked table, only a change to 02
-  will fix that. The first Databricks run will tell which case this is.
+  will fix that. On Free Edition neither happens: the mask survives the
+  rebuild.
 - To check a function in the catalog is the right version, compare
   something you wrote and the catalog keeps as written. The catalog may
   store a function's body in its own format, but not its comment, so the
@@ -189,6 +193,9 @@ Newest entry at the top. Every PR adds one.
   ones Free Edition has. `column_masks` lacks `mask_catalog` and
   `mask_schema`. Catching the error kept the run going. A query against
   `information_schema` isn't proven until it has run in the workspace.
+- Databricks keeps imported Python modules for the whole session. After a
+  Git pull, a notebook that imports `finpipe` still runs the old code until
+  the session restarts. Use "Clear state and run all", not "Run all".
 
 ### 21/12/2026 · P1-D Governance
 

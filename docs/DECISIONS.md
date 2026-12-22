@@ -395,11 +395,14 @@ hand stays. If a table is missing, the notebook stops and says to run 01 to 03
 first.
 
 Silver and gold are replaced on every run (`overwrite` with
-`overwriteSchema`). That may clear table and column comments; it wasn't
-checked before this PR. The notebook doesn't depend on the answer: run it
-after 03_gold and it puts back whatever is gone. The first run after a
-rebuild says how many statements it needed, which answers the question. The
-job in P1-E will run 04 after 03.
+`overwriteSchema`). Before this PR nobody had checked whether that clears
+table and column comments, so the notebook was built not to depend on the
+answer: run after 03_gold, it puts back whatever is gone. The job in P1-E
+will run 04 after 03.
+
+Result on Free Edition (22/12/2026): after 01 -> 02 -> 03, 04 printed
+`0 statement(s) to run (0 comments and tags, 0 ABN mask)`. Overwriting
+silver and gold keeps comments and tags, so 04 is a safety net.
 
 ### Why the grants are a SQL file nobody runs yet
 
@@ -432,9 +435,10 @@ Anyone else sees `[masked]` where there is an ABN and null where the source
 published none. A mask that returned null for everyone would make a hidden
 ABN look like one that was never published.
 
-`02_silver` replaces `silver.contracts` on every run, which may remove the
-mask, or may fail because the mask is there. So the mask is part of the
-plan, like the comments. The notebook reads `information_schema.column_masks`
+`02_silver` replaces `silver.contracts` on every run. Before the first run
+in Databricks it wasn't known whether that would remove the mask or fail
+because the mask was there, so the mask is part of the plan, like the
+comments. (On Free Edition it does neither; see the results below.) The notebook reads `information_schema.column_masks`
 and `information_schema.routines`, and `mask_plan()` returns:
 
 - `CREATE OR REPLACE FUNCTION` when the function is missing or is an older
@@ -455,9 +459,10 @@ the mask statements every time, which is safe but isn't idempotent. The
 check after it prints counts only, never an ABN.
 
 Run order: `01_bronze` -> `02_silver` -> `03_gold` -> `04_governance`. Each
-notebook's header says so, and a test checks it. Between a silver rebuild and
-the next 04 run, ABNs may be unmasked in silver. The job in P1-E runs 04
-straight after 03, which keeps that window to a few minutes.
+notebook's header says so, and a test checks it. On Free Edition the mask
+survives a silver rebuild, so ABNs are not unmasked between 02 and 04. In a
+workspace where a rebuild did remove it, they would be until 04 ran; the
+job in P1-E runs 04 straight after 03 for that reason.
 
 Outcome of the first run in Free Edition (22/12/2026):
 
@@ -479,19 +484,23 @@ The query now reads `table_catalog` and `mask_name`. The failed run didn't
 show whether `mask_name` holds the full three-part name or only the
 function's name, so `mask_full_name()` handles both: a bare name is taken
 to be in the masked table's catalog and schema, `schema.name` in the table's
-catalog, and backticks are removed. A test covers each form. The next run of 04 should
-print `0 statement(s) to run (0 comments and tags, 0 ABN mask)` and
-`ABN mask: on silver.contracts.supplier_abn`. To see which form Free Edition
-uses:
-`SELECT mask_name FROM workspace.information_schema.column_masks`.
+catalog, and backticks are removed. A test covers each form.
 
-Still to record: whether 02_silver runs with the mask on, and whether 04 then
-has to set the mask again.
+Outcome of the second run, on commit d513e8a (22/12/2026), after
+01 -> 02 -> 03 with the mask on:
 
-If 02_silver fails with the mask on, putting the mask back in 04 doesn't
-help, because the rebuild never happens. Then 02_silver would have to drop
-the mask before it writes, and 04 would put it back. That isn't built yet,
-because it depends on what Databricks does.
+- 02_silver ran with the mask on. Overwriting `silver.contracts` neither
+  failed nor removed the mask.
+- 04 printed `0 statement(s) to run (0 comments and tags, 0 ABN mask)` and
+  `ABN mask: on silver.contracts.supplier_abn`. It read the mask state this
+  time, and `mask_full_name()` matched whatever form `mask_name` holds, so
+  the plan was empty.
+- The counts were unchanged: 131 masked, 8060 null, 0 visible.
+
+So on Free Edition, overwriting silver and gold keeps comments, tags and
+the column mask, and 04 is a safety net. It stays in the run order in case
+a later Databricks version, or another workspace, behaves differently.
+02_silver doesn't need to drop the mask before it writes.
 
 What the mask doesn't cover, even when it works:
 
