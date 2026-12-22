@@ -12,6 +12,8 @@ Newest entry at the top. Every PR adds one.
   that gives the chart's numbers. Version 2 is marked done apart from step 4,
   the custom theme. Where the build differs from the plan, it says so: three
   counters instead of four, and the axis names Databricks kept.
+- The eight PNGs have no metadata: the macOS screenshot data (EXIF and
+  XMP) was stripped with sharp, the way the portfolio site does it.
 - Next: step 4 (theme), the lineage and quarantine screenshots, then P1-E.
 
 ## 22/12/2026 · P1-D follow-ups: ABN mask on every run, dashboard
