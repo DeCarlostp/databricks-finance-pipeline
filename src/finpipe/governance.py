@@ -371,8 +371,10 @@ def current_queries(catalog: str) -> dict[str, str]:
             f"FROM {info}.table_tags WHERE schema_name IN ({schemas})"
         ),
         "masks": (
-            f"SELECT table_schema, table_name, column_name, mask_catalog, "
-            f"mask_schema, mask_name FROM {info}.column_masks "
+            # Free Edition's column_masks has no mask_catalog or mask_schema
+            # columns, only mask_name; see mask_full_name.
+            f"SELECT table_catalog, table_schema, table_name, column_name, "
+            f"mask_name FROM {info}.column_masks "
             f"WHERE table_schema IN ({schemas})"
         ),
         "functions": (
@@ -380,6 +382,22 @@ def current_queries(catalog: str) -> dict[str, str]:
             f"WHERE routine_schema IN ({schemas})"
         ),
     }
+
+
+def mask_full_name(table_catalog: str, table_schema: str, mask_name: str) -> str:
+    """The mask function as catalog.schema.name, unquoted.
+
+    ``information_schema.column_masks.mask_name`` may hold the full three-part
+    name or only part of it. Missing parts are taken from the masked table:
+    a bare name is read as a function in the table's own catalog and schema,
+    and schema.name as one in the table's catalog. Backticks are removed.
+    """
+    parts = [p.strip("`") for p in mask_name.split(".")]
+    if len(parts) == 1:
+        parts = [table_catalog, table_schema, *parts]
+    elif len(parts) == 2:
+        parts = [table_catalog, *parts]
+    return ".".join(parts)
 
 
 def current_from_rows(
@@ -397,7 +415,7 @@ def current_from_rows(
         table_comments={(s, t): c for s, t, c in tables},
         column_comments={(s, t, col): c for s, t, col, c in columns},
         tags=tag_map,
-        masks={(s, t, col): f"{mc}.{ms}.{mn}" for s, t, col, mc, ms, mn in masks},
+        masks={(s, t, col): mask_full_name(cat, s, mn) for cat, s, t, col, mn in masks},
         functions={(s, name): c for s, name, c in functions},
     )
 

@@ -459,12 +459,34 @@ notebook's header says so, and a test checks it. Between a silver rebuild and
 the next 04 run, ABNs may be unmasked in silver. The job in P1-E runs 04
 straight after 03, which keeps that window to a few minutes.
 
-Outcome: **not run yet.** This PR was written without access to the
-workspace. After the first run, replace this paragraph with what the
-notebook printed: either that the mask is on, with the masked /
-not_published / visible counts, or the error. Then run 02_silver and 04
-again and record whether 02_silver still runs with the mask on, and whether
-04 had to set the mask again.
+Outcome of the first run in Free Edition (22/12/2026):
+
+- Comments and tags were applied, and the check after the run found nothing
+  left to change. The `licence` tag value `CC BY 4.0`, with its spaces and
+  dot, was accepted.
+- The mask works. As the workspace's only user, who isn't in `engineers`,
+  `silver.contracts.supplier_abn` showed 131 masked, 8060 null
+  (not_published) and 0 visible.
+- Reading the mask state failed. Free Edition's
+  `information_schema.column_masks` has only `table_catalog`,
+  `table_schema`, `table_name`, `column_name`, `mask_name` and
+  `using_columns`. There is no `mask_catalog` or `mask_schema`, so the query
+  failed with `UNRESOLVED_COLUMN`. The notebook caught the error and, as
+  designed, ran the mask statements without knowing the state. That is how
+  the mask went on.
+
+The query now reads `table_catalog` and `mask_name`. The failed run didn't
+show whether `mask_name` holds the full three-part name or only the
+function's name, so `mask_full_name()` handles both: a bare name is taken
+to be in the masked table's catalog and schema, `schema.name` in the table's
+catalog, and backticks are removed. A test covers each form. The next run of 04 should
+print `0 statement(s) to run (0 comments and tags, 0 ABN mask)` and
+`ABN mask: on silver.contracts.supplier_abn`. To see which form Free Edition
+uses:
+`SELECT mask_name FROM workspace.information_schema.column_masks`.
+
+Still to record: whether 02_silver runs with the mask on, and whether 04 then
+has to set the mask again.
 
 If 02_silver fails with the mask on, putting the mask back in 04 doesn't
 help, because the rebuild never happens. Then 02_silver would have to drop

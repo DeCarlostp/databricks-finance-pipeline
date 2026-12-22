@@ -23,6 +23,12 @@ Newest entry at the top. Every PR adds one.
   so `scripts/check_gold_on_raw.py` skips it; a subquery version gave the
   same values.
 - 10 new tests for the mask plan and the run order. 219 in all.
+- Ran 04_governance in Free Edition: comments and tags applied, the mask
+  works (131 masked, 8060 null, 0 visible), but reading the mask state
+  failed because Free Edition's `information_schema.column_masks` has no
+  `mask_catalog` or `mask_schema`. The query now reads `mask_name` and
+  `mask_full_name()` accepts a full or bare function name. 6 new tests,
+  225 in all. Results are in DECISIONS.md.
 - Next: run 02 -> 03 -> 04 twice in Databricks and record the mask outcome,
   and whether 02_silver runs with the mask on.
 
@@ -179,6 +185,10 @@ Newest entry at the top. Every PR adds one.
 - Databricks SQL is not open source Spark SQL. `QUALIFY` runs in the
   dashboard and fails locally, so a local check of dashboard queries has to
   know which ones it can't run, and say so instead of failing.
+- Databricks' documented `information_schema` columns aren't always the
+  ones Free Edition has. `column_masks` lacks `mask_catalog` and
+  `mask_schema`. Catching the error kept the run going. A query against
+  `information_schema` isn't proven until it has run in the workspace.
 
 ### 21/12/2026 · P1-D Governance
 

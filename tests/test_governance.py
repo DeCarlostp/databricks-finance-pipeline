@@ -317,12 +317,11 @@ def test_current_from_rows_reads_masks_and_functions():
         tags=[],
         masks=[
             (
+                "workspace",
                 "silver",
                 "contracts",
                 "supplier_abn",
-                "workspace",
-                "silver",
-                "mask_supplier_abn",
+                "workspace.silver.mask_supplier_abn",
             )
         ],
         functions=[("silver", "mask_supplier_abn", "c")],
@@ -331,9 +330,43 @@ def test_current_from_rows_reads_masks_and_functions():
     assert current.functions == {("silver", "mask_supplier_abn"): "c"}
 
 
+@pytest.mark.parametrize(
+    "mask_name",
+    [
+        "workspace.silver.mask_supplier_abn",
+        "`workspace`.`silver`.`mask_supplier_abn`",
+        "silver.mask_supplier_abn",
+        "mask_supplier_abn",
+    ],
+)
+def test_mask_full_name_takes_missing_parts_from_the_table(mask_name):
+    """column_masks.mask_name may be the full name or only the function name."""
+    full = governance.mask_full_name("workspace", "silver", mask_name)
+    assert full == "workspace.silver.mask_supplier_abn"
+
+
+@pytest.mark.parametrize("mask_name", ["mask_supplier_abn", "other.mask_supplier_abn"])
+def test_mask_plan_with_short_mask_names(mask_name):
+    """A bare function name counts as the mask in the table's schema; one in
+    another schema doesn't, so the plan sets the mask again."""
+    current = masked_current()
+    rows = [("workspace", "silver", "contracts", "supplier_abn", mask_name)]
+    current.masks.update(governance.current_from_rows([], [], [], masks=rows).masks)
+    if mask_name == "mask_supplier_abn":
+        expected = []
+    else:
+        expected = [governance.set_mask_sql(CATALOG)]
+    assert governance.mask_plan(CATALOG, current) == expected
+
+
 def test_mask_queries():
     queries = governance.current_queries(CATALOG)
-    assert "FROM `workspace`.`information_schema`.column_masks" in queries["masks"]
+    masks = queries["masks"]
+    assert "FROM `workspace`.`information_schema`.column_masks" in masks
+    # Free Edition has only these columns (no mask_catalog or mask_schema).
+    assert masks.startswith(
+        "SELECT table_catalog, table_schema, table_name, column_name, mask_name "
+    )
     assert "FROM `workspace`.`information_schema`.routines" in queries["functions"]
 
 
