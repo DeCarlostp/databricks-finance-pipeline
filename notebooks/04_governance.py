@@ -6,8 +6,9 @@
 # MAGIC %md
 # MAGIC # 04 Governance
 # MAGIC Run order: 01_bronze -> 02_silver -> 03_gold -> 04_governance.
-# MAGIC Run this after every rebuild: 02 and 03 replace their tables, which may clear
-# MAGIC comments and the ABN mask, and this notebook puts them back.
+# MAGIC Run this after every rebuild. On Free Edition, replacing the tables in 02
+# MAGIC and 03 keeps comments, tags and the ABN mask, so this finds nothing to do.
+# MAGIC It stays as a safety net for workspaces where a rebuild drops them.
 # MAGIC
 # MAGIC Writes Unity Catalog comments on every bronze, silver and gold table and
 # MAGIC on every gold column, sets the layer, source, licence and

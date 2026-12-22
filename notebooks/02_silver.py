@@ -6,8 +6,9 @@
 # MAGIC %md
 # MAGIC # 02 Silver
 # MAGIC Run order: 01_bronze -> 02_silver -> 03_gold -> 04_governance.
-# MAGIC This replaces `silver.contracts`, which may remove its comments and
-# MAGIC the ABN mask: run 03_gold and then 04_governance after it.
+# MAGIC This replaces `silver.contracts`. On Free Edition the table keeps its
+# MAGIC comments, tags and ABN mask; 04_governance checks them after 03_gold
+# MAGIC and puts back anything another workspace drops.
 # MAGIC
 # MAGIC Rebuilds `silver.contracts` and `silver.contracts_quarantine` from every
 # MAGIC bronze table. Both tables are replaced on each run; bronze is only read.

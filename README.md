@@ -150,9 +150,10 @@ ones:
   gives engineers read and write on bronze and silver and read on gold, and
   analysts read on gold only, since bronze and silver hold names and ABNs. A
   test checks the file follows that design. The governance notebook also
-  puts a column mask on `supplier_abn` and checks it on every run, because
-  rebuilding silver may remove it. If Free Edition refuses the mask, the
-  notebook prints the error and carries on.
+  puts a column mask on `supplier_abn` and checks it on every run. On Free
+  Edition a silver rebuild keeps the mask, so the check is a safety net for
+  workspaces where it doesn't. If a workspace refuses the mask, the notebook
+  prints the error and carries on.
 - **Pinned environment.** Each notebook's header pins serverless environment
   4 (Spark 4.0), and a test keeps it in line with the `pyspark` pin.
 
@@ -184,10 +185,12 @@ In Databricks Free Edition:
 3. Upload the four CSVs to `/Volumes/workspace/bronze/landing`.
 4. Run the notebooks in this order: `01_bronze` -> `02_silver` ->
    `03_gold` -> `04_governance`. Each takes a `catalog` widget, `workspace`
-   by default. 02 and 03 replace their tables, which may clear comments and
-   the ABN mask, so run 04 after every rebuild; it puts back whatever is
-   missing. 01 to 03 are safe to run twice. 04 is written to change nothing
-   on a second run, but it hasn't been run in Databricks yet.
+   by default. 02 and 03 replace their tables. On Free Edition the tables
+   keep their comments, tags and ABN mask, and 04 then reports
+   `0 statement(s) to run`. Run 04 after every rebuild anyway: in another
+   workspace it puts back whatever a rebuild drops. All four are safe to run
+   twice. After a Git pull, use "Clear state and run all" so the notebooks
+   import the new code.
 5. Build the dashboard from the queries in `dashboards/queries.sql`.
    [`docs/DASHBOARD.md`](docs/DASHBOARD.md) explains the design and the
    build steps, with check values for every query.

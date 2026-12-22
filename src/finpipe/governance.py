@@ -472,9 +472,10 @@ def mask_plan(catalog: str, current: Current) -> list[str]:
     """The statements that put the ABN mask on silver.contracts.supplier_abn.
 
     Empty when the function in the catalog is this version (its comment
-    matches) and the column already has it as its mask. Rebuilding silver
-    replaces silver.contracts, which may remove the mask; the next run puts it
-    back. Nothing if silver.contracts isn't in the catalog.
+    matches) and the column already has it as its mask. On Free Edition,
+    rebuilding silver keeps the mask, so this is empty after a rebuild; in a
+    workspace where the rebuild drops it, this puts it back. Nothing if
+    silver.contracts isn't in the catalog.
     """
     schema, table, _ = MASKED_COLUMN
     if (schema, table) not in current.table_comments:

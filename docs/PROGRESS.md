@@ -33,6 +33,9 @@ Newest entry at the top. Every PR adds one.
   04 found nothing to do (`0 statement(s) to run`), the mask was still on
   (131 masked, 8060 null, 0 visible). Overwriting silver and gold keeps
   comments, tags and the mask on Free Edition. DECISIONS.md records it.
+- The 02, 03 and 04 notebook headers, the README and the `mask_plan()`
+  docstring now say what Free Edition does: a rebuild keeps comments, tags
+  and the mask, and 04 is a safety net for other workspaces.
 - Next: P1-E, a job that runs 01 -> 02 -> 03 -> 04.
 
 ## 21/12/2026 · P1-D Governance and README draft
