@@ -4,6 +4,7 @@ Uses local Spark and a throwaway warehouse; nothing is written to Databricks or
 to the repo. Prints counts and totals per department only, never a supplier
 name (gold has none). Also runs every query in dashboards/queries.sql against
 the local gold tables, so a syntax error shows up before the dashboard is built.
+Queries with QUALIFY (Databricks SQL only) are skipped.
 
 Usage: uv run python scripts/check_gold_on_raw.py [folder]   (default: data/raw)
 """
@@ -133,6 +134,10 @@ def main() -> None:
     sql = QUERIES.read_text().replace("workspace.gold.", "gold_check.")
     sql = re.sub(r"--[^\n]*", "", sql)
     for n, query in enumerate((q for q in sql.split(";") if q.strip()), start=1):
+        if "QUALIFY" in query:
+            # Databricks SQL only; open source Spark 4.0 can't parse it.
+            print(f"  query {n}: skipped, QUALIFY runs in Databricks only")
+            continue
         result = spark.sql(query)
         print(f"  query {n}: {result.count()} rows, columns {result.columns}")
         if n == 3:

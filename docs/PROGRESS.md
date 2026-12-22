@@ -2,6 +2,84 @@
 
 Newest entry at the top. Every PR adds one.
 
+## 23/12/2026 · P1-D: dashboard screenshots
+
+- Added the version 2 dashboard screenshots to `docs/images/`: the full
+  view, the four charts and the three counters.
+- The README shows the full dashboard in place of `[SCREENSHOT: dashboard]`.
+  The lineage and quarantine markers are still to fill.
+- `docs/DASHBOARD.md` shows each chart under its own heading, with alt text
+  that gives the chart's numbers. Version 2 is marked done apart from step 4,
+  the custom theme. Where the build differs from the plan, it says so: three
+  counters instead of four, and the axis names Databricks kept.
+- The eight PNGs have no metadata: the macOS screenshot data (EXIF and
+  XMP) was stripped with sharp, the way the portfolio site does it.
+- Next: step 4 (theme), the lineage and quarantine screenshots, then P1-E.
+
+## 22/12/2026 · P1-D follow-ups: ABN mask on every run, dashboard
+
+- The ABN mask is now part of `04_governance`'s plan. `mask_plan()` reads
+  `information_schema.column_masks` and `routines` and returns
+  `CREATE OR REPLACE FUNCTION` when the function is missing or out of date
+  (its comment carries a fingerprint of its body) and `SET MASK` when the
+  column has lost its mask, for example after `02_silver` replaced the
+  table. Both are counted in the `statement(s) to run` line. A refusal is
+  still printed and doesn't stop the run.
+- Every notebook's header states the run order, 01_bronze -> 02_silver ->
+  03_gold -> 04_governance, and says what to run next. So does the README.
+  A test checks the headers.
+- Added `docs/DASHBOARD.md` (the dashboard's design, build steps and check
+  values) after a Humanizer pass. Every number and query is unchanged; two
+  sentences that overstated what is reconciled were corrected.
+- `dashboards/queries.sql` now holds the dashboard's four queries, copied
+  exactly. All check values in DASHBOARD.md match gold built locally from
+  the raw files. Query 4 uses `QUALIFY`, which open source Spark can't parse,
+  so `scripts/check_gold_on_raw.py` skips it; a subquery version gave the
+  same values.
+- 10 new tests for the mask plan and the run order. 219 in all.
+- Ran 04_governance in Free Edition: comments and tags applied, the mask
+  works (131 masked, 8060 null, 0 visible), but reading the mask state
+  failed because Free Edition's `information_schema.column_masks` has no
+  `mask_catalog` or `mask_schema`. The query now reads `mask_name` and
+  `mask_full_name()` accepts a full or bare function name. 6 new tests,
+  225 in all. Results are in DECISIONS.md.
+- Second Databricks run on d513e8a, after 01 -> 02 -> 03 with the mask on:
+  04 found nothing to do (`0 statement(s) to run`), the mask was still on
+  (131 masked, 8060 null, 0 visible). Overwriting silver and gold keeps
+  comments, tags and the mask on Free Edition. DECISIONS.md records it.
+- The 02, 03 and 04 notebook headers, the README and the `mask_plan()`
+  docstring now say what Free Edition does: a rebuild keeps comments, tags
+  and the mask, and 04 is a safety net for other workspaces.
+- Next: P1-E, a job that runs 01 -> 02 -> 03 -> 04.
+
+## 21/12/2026 · P1-D Governance and README draft
+
+- Added `src/finpipe/governance.py`: a comment for every bronze, silver and
+  gold table and every gold column, and the tags `layer`, `source`, `licence`
+  and `contains_sole_traders` (true on bronze and silver, false on gold).
+  `plan()` compares them with what the catalog holds and returns only the SQL
+  for what differs.
+- Added `notebooks/04_governance.py`. It reads the catalog's
+  `information_schema`, runs the plan, then reads again and stops if anything
+  still differs. A second run prints `0 statement(s) to run`. Its last cell
+  tries a column mask on `silver.contracts.supplier_abn` (only `engineers`
+  see it) in a `try` block.
+- Added `sql/grants.sql`, the role design as SQL, run by no notebook:
+  engineers read and write bronze and silver and read gold, analysts read
+  gold only. Engineers also get read and write on the `bronze.landing`
+  volume, which the brief didn't list.
+- Drafted `README.md` for reviewers, with the real numbers and
+  `[SCREENSHOT: ...]` and `[DIAGRAM LINK]` markers to fill in.
+- 31 new tests: every gold column comment matches a built gold column, every
+  comment survives the SQL parser, the comment statements run on local
+  Spark, the plan is empty when the catalog matches and changes only what
+  differs, the mask's logic, and the grants file against the role design.
+  209 in all.
+- Not run in Databricks yet. The mask's outcome in DECISIONS.md is marked
+  "not run yet" until it is.
+- Next: run 04 in Databricks and record the mask outcome, add the
+  screenshots, then P1-E (job and schedule, with 04 after 03).
+
 ## 21/12/2026 · P1-C Gold
 
 - Added `src/finpipe/gold.py`: four gold tables built from `silver.contracts`.
@@ -105,13 +183,51 @@ Newest entry at the top. Every PR adds one.
 - [x] P1-B · Silver: conform department layouts to one schema, quality rules,
       quarantine table
 - [x] P1-C · Gold: reporting tables + SQL dashboard queries (dashboard built by hand)
-- [ ] P1-D · Unity Catalog grants as SQL, lineage screenshots
+- [x] P1-D · Unity Catalog comments, tags and grants as SQL (lineage
+      screenshots still to add to the README)
 - [ ] P1-E · Deploy and schedule the job
-- [ ] P1-F · README for reviewers
+- [ ] P1-F · README for reviewers (draft in P1-D)
 
 ## Lessons
 
 (newest first)
+
+### 22/12/2026 · P1-D follow-ups
+
+- Putting something back on every run fixes a rebuild that removes it, but
+  not one that fails because of it. The mask is re-applied after 02_silver,
+  but if 02_silver refuses to replace a masked table, only a change to 02
+  will fix that. On Free Edition neither happens: the mask survives the
+  rebuild.
+- To check a function in the catalog is the right version, compare
+  something you wrote and the catalog keeps as written. The catalog may
+  store a function's body in its own format, but not its comment, so the
+  comment carries a fingerprint of the body.
+- Databricks SQL is not open source Spark SQL. `QUALIFY` runs in the
+  dashboard and fails locally, so a local check of dashboard queries has to
+  know which ones it can't run, and say so instead of failing.
+- Databricks' documented `information_schema` columns aren't always the
+  ones Free Edition has. `column_masks` lacks `mask_catalog` and
+  `mask_schema`. Catching the error kept the run going. A query against
+  `information_schema` isn't proven until it has run in the workspace.
+- Databricks keeps imported Python modules for the whole session. After a
+  Git pull, a notebook that imports `finpipe` still runs the old code until
+  the session restarts. Use "Clear state and run all", not "Run all".
+
+### 21/12/2026 · P1-D Governance
+
+- `COMMENT ON` with the same text leaves the same comment, but it can still
+  add a version to the table's history. For a second run to change nothing,
+  the notebook compares with the catalog first and only runs what differs.
+- A mask on one column covers one copy of the data. The same ABNs are in
+  quarantine, both parsed and inside the JSON of the bronze row, and in
+  bronze. Deciding who can see ABNs means listing every table that holds
+  them; here the grants do most of the work.
+- Don't print what you're protecting. The first draft of the mask check
+  showed a few ABN values to prove the mask worked; counts prove it as well.
+- A grants file that can't be run here can still be tested as text: the test
+  reads it and checks the role design, so a change that gives analysts
+  silver fails CI.
 
 ### 21/12/2026 · P1-C Gold
 

@@ -5,6 +5,11 @@
 # ///
 # MAGIC %md
 # MAGIC # 03 Gold
+# MAGIC Run order: 01_bronze -> 02_silver -> 03_gold -> 04_governance.
+# MAGIC This replaces the gold tables. On Free Edition they keep their comments
+# MAGIC and tags; 04_governance checks them after this and puts back anything
+# MAGIC another workspace drops.
+# MAGIC
 # MAGIC Rebuilds the four gold reporting tables from `silver.contracts`. Every
 # MAGIC table is replaced on each run; silver is only read. Gold has no supplier
 # MAGIC names, because some suppliers are sole traders.

@@ -51,7 +51,12 @@ def pinned_spark_line() -> str:
 
 
 def test_there_are_notebooks():
-    assert [n.stem for n in NOTEBOOKS] == ["01_bronze", "02_silver", "03_gold"]
+    assert [n.stem for n in NOTEBOOKS] == [
+        "01_bronze",
+        "02_silver",
+        "03_gold",
+        "04_governance",
+    ]
 
 
 @pytest.mark.parametrize("notebook", NOTEBOOKS, ids=lambda n: n.stem)
