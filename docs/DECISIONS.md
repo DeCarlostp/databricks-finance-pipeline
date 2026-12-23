@@ -1140,7 +1140,7 @@ auto-optimization off so the job does exactly what the config says.
 
 **Decision.** The job has a duration warning at 10 minutes
 (`RUN_DURATION_SECONDS` greater than 600 in `databricks.yml`), on top of the
-2 hour job timeout.
+2 hour job timeout. It sends an email, like a failure does.
 
 **Why.** A normal run takes about 2 minutes. No task has its own timeout, so
 without a warning, a run stuck in one task would go unnoticed until the 2

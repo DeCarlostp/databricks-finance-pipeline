@@ -74,7 +74,9 @@ Newest entry at the top. Every PR adds one.
 - Confirmed in Databricks: max concurrent runs 1, failure email, 2 hour job
   timeout, and a 10 minute run-duration warning, now also in
   `databricks.yml` (`health` rule), the README and a DECISIONS entry, with a
-  test. The job page shows the next run as Sunday 16:00.
+  test. The duration warning also sends an email
+  (`on_duration_warning_threshold_exceeded`). The job page shows the next
+  run as Sunday 16:00.
 - First run output: 01_bronze printed `skipped` for all 4 files; silver
   8,191 and quarantine 388; the gold reconciliation was 12 x true (3 tables
   x 4 departments); 04_governance printed `0 statement(s) to run` and

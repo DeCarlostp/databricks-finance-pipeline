@@ -59,6 +59,9 @@ resources:
       email_notifications:
         on_failure:
           - ${workspace.current_user.userName}
+        # Sent when a run passes the 10 minute health rule above.
+        on_duration_warning_threshold_exceeded:
+          - ${workspace.current_user.userName}
       # No job parameter (none is set in the UI job): each notebook's
       # catalog widget defaults to workspace.
       tags:

@@ -130,6 +130,9 @@ def test_run_duration_warning_at_ten_minutes_well_inside_the_timeout(job):
     ]
     # Normal runs take about 2 minutes; the warning comes long before the timeout.
     assert 600 < job["timeout_seconds"]
+    assert job["email_notifications"]["on_duration_warning_threshold_exceeded"] == [
+        "${workspace.current_user.userName}"
+    ]
 
 
 def test_one_run_at_a_time_and_failure_email_to_the_deployer(job):
