@@ -532,3 +532,66 @@ check value there matches gold built locally from the four raw files.
 Query 4 uses `QUALIFY`, which Databricks SQL has and open source Spark 4.0
 doesn't, so the local check skips it. The same query written as a subquery
 gave the check values in DASHBOARD.md.
+
+## Job (P1-E)
+
+### Why weekly, on Sunday morning
+
+The sources don't change often. Departments publish contract disclosure
+reports a few times a year, and new files are uploaded to the landing volume
+by hand. A daily run would rebuild the same tables six days out of seven.
+With a weekly run, a file uploaded during the week reaches gold on Sunday.
+
+Early on a Sunday morning, the dashboard is least likely to be in use. The time zone is
+`Australia/Brisbane`, not UTC, so the schedule reads as local time. Brisbane
+has no daylight saving, so the run stays at 04:00 all year.
+
+### Why serverless
+
+Free Edition only offers serverless compute, so there's no cluster to
+choose. It suits four short notebooks that run once a week and sit idle in
+between. No task sets a cluster or an `environment_key`: a
+notebook task on serverless uses the environment in the notebook's own
+header, the one place it's pinned (see "Why the environment is pinned in
+each notebook's header"). The job and the interactive runs use the same
+environment.
+
+### Why one retry per task
+
+Serverless runs can fail for reasons that have nothing to do with the code,
+such as compute that doesn't start in time. One retry after 5 minutes covers
+that. More retries would mostly repeat a real failure, like a file in a new
+layout or a reconciliation that doesn't add up, and delay the email that
+says so.
+
+A retry is safe because every notebook is safe to run twice. Bronze skips
+files it has already loaded, a Delta append either commits or doesn't, and
+silver, gold and governance rebuild from what's upstream. Timeouts aren't
+retried (`retry_on_timeout: false`): a run that takes 30 minutes on 8,579
+rows is stuck, and running it again would be stuck too.
+
+A run normally takes a few minutes. The 30 minute task timeout and 2 hour
+job timeout leave a lot of room while still stopping a run that hangs.
+
+### Why the bundle has no host and no email
+
+`databricks.yml` names no workspace, user or token. The CLI takes the
+workspace from the login made with `databricks auth login`, and the failure
+email is `${workspace.current_user.userName}`, the person who deploys. Each
+reader can deploy it to their own workspace without editing the file, and
+the repo holds nothing personal. A test fails if a host, token or email
+address appears in the file.
+
+### Why images are stripped chunk by chunk
+
+A PNG is a list of chunks. EXIF lives in `eXIf`, XMP and other text in
+`tEXt`, `zTXt` and `iTXt`, and the save time in `tIME`. macOS screenshots
+carry several of these. `scripts/image_metadata.py` copies only the chunks
+it knows hold pixels or colour information and drops the rest. It never
+decodes or re-encodes the image, so there is no quality setting or palette
+to get wrong. The pixel data is byte for byte the same, and a test checks
+that.
+
+The portfolio site recently had a bug from quality and palette options on
+its images. CI also fails on a palette or greyscale PNG in `docs/images`,
+and on any file there that isn't a PNG, so a JPEG's EXIF can't get in.

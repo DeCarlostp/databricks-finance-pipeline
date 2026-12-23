@@ -2,6 +2,34 @@
 
 Newest entry at the top. Every PR adds one.
 
+## 23/12/2026 · P1-E: weekly job and image metadata check
+
+- Added `databricks.yml`, a Databricks Asset Bundle with one job,
+  `finpipe weekly`: four notebook tasks, 01_bronze -> 02_silver -> 03_gold
+  -> 04_governance, each depending on the one before. Serverless, one
+  concurrent run, one retry per task after 5 minutes, 30 minute task
+  timeout, 2 hour job timeout, failure email to the user who deploys it.
+  Runs Sundays at 04:00 Australia/Brisbane. The `catalog` job parameter
+  reaches each notebook's widget.
+- The bundle names no host, token or email. The README's new "How it runs"
+  section gives both ways to create the job: `databricks bundle deploy`
+  after `databricks auth login` in the browser, or the Jobs UI.
+- `tests/test_job.py` (8 tests): the tasks form one chain in the run order
+  that the notebook headers and the README state, every task points at a
+  notebook in `notebooks/`, no task sets a cluster, and the retry, timeout,
+  schedule, concurrency, email and parameter settings. It also fails if a
+  host, token or email address appears in `databricks.yml`.
+- `scripts/image_metadata.py`: `--check` fails if a PNG in `docs/images`
+  has EXIF, XMP, text, a timestamp or any chunk outside a short list of
+  pixel and colour chunks, if it's palette or greyscale, or if a file isn't
+  a PNG. `--strip` drops those chunks without re-encoding. CI runs
+  `--check`. 13 tests, including one that the pixel data is unchanged
+  after stripping. The eight screenshots pass as they are.
+- PyYAML added as a dev dependency, to read `databricks.yml` in the tests.
+- Not run in Databricks yet: the job still has to be created and
+  test-run (checklist in the PR).
+- Next: create the job and record the first scheduled run, then P1-F.
+
 ## 23/12/2026 · P1-D: dashboard screenshots
 
 - Added the version 2 dashboard screenshots to `docs/images/`: the full
@@ -185,12 +213,22 @@ Newest entry at the top. Every PR adds one.
 - [x] P1-C · Gold: reporting tables + SQL dashboard queries (dashboard built by hand)
 - [x] P1-D · Unity Catalog comments, tags and grants as SQL (lineage
       screenshots still to add to the README)
-- [ ] P1-E · Deploy and schedule the job
+- [ ] P1-E · Deploy and schedule the job (bundle and tests done; job not
+      created yet)
 - [ ] P1-F · README for reviewers (draft in P1-D)
 
 ## Lessons
 
 (newest first)
+
+### 23/12/2026 · P1-E
+
+- A job's concurrent run limit is per job. Creating the same job twice, once
+  from the bundle and once in the UI, would let two runs overlap even with
+  the limit at 1. Pick one way and delete the other.
+- To strip metadata from a PNG without any risk to the image, don't decode
+  it. Dropping chunks leaves the pixel data byte for byte as it was, so no
+  setting can lower quality or switch to a palette.
 
 ### 22/12/2026 · P1-D follow-ups
 
