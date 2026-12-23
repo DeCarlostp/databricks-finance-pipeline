@@ -111,7 +111,7 @@ def test_job_runs_main_from_github(job):
     assert git["git_url"] == "https://github.com/DeCarlostp/databricks-finance-pipeline"
 
 
-def test_job_runs_weekly_on_sunday_at_ten_in_brisbane(job):
+def test_job_runs_weekly_on_sunday_at_four_pm_in_brisbane(job):
     schedule = job["schedule"]
     assert schedule["timezone_id"] == "Australia/Brisbane"
     assert schedule["pause_status"] == "UNPAUSED"
@@ -119,7 +119,7 @@ def test_job_runs_weekly_on_sunday_at_ten_in_brisbane(job):
         "quartz_cron_expression"
     ].split()
     assert (day, month, weekday) == ("?", "*", "SUN")
-    assert hour == "10", "10:00, so a failure email arrives at a sensible hour"
+    assert hour == "16", "16:00, so a failure email arrives when it can be acted on"
     assert (seconds, minutes) == ("0", "0")
 
 

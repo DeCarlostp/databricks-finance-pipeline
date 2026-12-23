@@ -208,7 +208,7 @@ leaves gold as it was.
 | Setting | Value |
 |---|---|
 | Source | Git provider: this repo on GitHub, branch `main` |
-| Schedule | Sundays at 10:00, Australia/Brisbane |
+| Schedule | Sundays at 16:00, Australia/Brisbane |
 | Compute | Serverless, Notebook Environment: each notebook's header sets its environment (4) |
 | Auto-optimization | Off, so a failed task is retried only as set below |
 | Retries | 1 per task, after 5 minutes |
@@ -247,7 +247,7 @@ To create the job in the Jobs UI:
    before it.
 5. Job details: add the job parameter `catalog` = `workspace`.
 6. Schedules & Triggers -> Add trigger -> Scheduled. Switch to the cron
-   syntax, enter `0 0 10 ? * SUN` and pick the Brisbane time zone.
+   syntax, enter `0 0 16 ? * SUN` and pick the Brisbane time zone.
 7. Advanced settings: Maximum concurrent runs 1, and a 2 hour timeout.
 8. Job notifications: add your email for Failure.
 9. Click "Run now" and check that all four tasks succeed.

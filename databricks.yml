@@ -47,9 +47,9 @@ resources:
       # The whole run, retries included. One run takes a few minutes.
       timeout_seconds: 7200
       schedule:
-        # 10:00 every Sunday, so a failure email arrives at a sensible
-        # hour. Brisbane has no daylight saving, so this is 10:00 all year.
-        quartz_cron_expression: "0 0 10 ? * SUN"
+        # 16:00 every Sunday, so a failure email arrives when I can act on
+        # it. Brisbane has no daylight saving, so this is 16:00 all year.
+        quartz_cron_expression: "0 0 16 ? * SUN"
         timezone_id: Australia/Brisbane
         pause_status: UNPAUSED
       email_notifications:

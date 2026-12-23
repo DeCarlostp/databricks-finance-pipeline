@@ -9,7 +9,7 @@ Newest entry at the top. Every PR adds one.
   -> 04_governance, each depending on the one before. Serverless, one
   concurrent run, one retry per task after 5 minutes, 30 minute task
   timeout, 2 hour job timeout, failure email to the user who deploys it.
-  Runs Sundays at 10:00 Australia/Brisbane. The `catalog` job parameter
+  Runs Sundays at 16:00 Australia/Brisbane. The `catalog` job parameter
   reaches each notebook's widget.
 - The bundle names no host, token or email. The README's new "How it runs"
   section gives both ways to create the job: `databricks bundle deploy`
@@ -31,18 +31,33 @@ Newest entry at the top. Every PR adds one.
   installed. Settings in the UI: source Git provider (this repo, branch
   `main`) with paths without `.py`, Notebook Environment on every task, 1
   retry after 5 minutes, serverless auto-optimization off, and the schedule
-  moved to Sundays at 10:00 Brisbane time, so a failure email arrives at a
-  sensible time.
+  moved to Sundays at 16:00 Brisbane time, so a failure email arrives when
+  I can act on it.
 - `databricks.yml`, the README's "How it runs" and DECISIONS now match the
   UI job: `git_source` on `main`, `source: GIT` with paths like
   `notebooks/01_bronze`, `disable_auto_optimization: true`, and the cron
-  `0 0 10 ? * SUN`. The file says it isn't deployed, and the README's
+  `0 0 16 ? * SUN`. The file says it isn't deployed, and the README's
   bundle deploy steps are gone. DECISIONS has two new sections: why the job
   runs from GitHub, and why it was made in the UI.
 - `tests/test_job.py` now also checks the Git source, the paths,
   auto-optimization and the 5 minute retry wait. `uv run pytest`: 247
   passed.
-- The first run's results are still to come.
+- Schedule corrected to Sundays at 16:00 Australia/Brisbane
+  (`0 0 16 ? * SUN`) in `databricks.yml`, the README, the schedule test and
+  DECISIONS: a failure email at 16:00 arrives when I can act on it.
+- `docs/DECISIONS.md` is now the interview study guide. Every entry has five
+  parts (Decision, Why, Alternatives considered, What would change at scale,
+  In an interview), and an index at the top lists every entry with a
+  one-line summary. The older entries gained the missing parts; their
+  decisions and facts are unchanged. CLAUDE.md rule 13 makes the format
+  required for every entry.
+- New DECISIONS entry, "Photon fallback in silver's window checks": on the
+  job's first run (23/12/2026) Databricks flagged silver's write with
+  "Rewrite the query to use photon-supported expressions for Window". 8,579
+  rows read, 8,191 written, 9.1 s wall-clock, 2.55 s task time, 54% of it in
+  Photon. Left as is at this size; the entry names the three window
+  expressions in the code and what I'd do at millions of rows.
+- The rest of the first run's results are still to come.
 - Next: create the job and record the first scheduled run, then P1-F.
 
 ## 23/12/2026 · P1-D: dashboard screenshots
@@ -238,6 +253,14 @@ Newest entry at the top. Every PR adds one.
 
 ### 23/12/2026 · P1-E
 
+- Photon, the engine Databricks serverless runs on, doesn't support every
+  expression. What it can't run falls back to the slower engine, and the
+  query details say so. The message names the operator (Window), not the
+  expression, so the query profile is where to find which one before
+  rewriting anything.
+- An "Optimize query" suggestion made in the workspace skips the PR and the
+  tests, and with a Git-source job it wouldn't reach the scheduled run
+  either. Changes go through the repo.
 - A job with a Git source runs what's on `main` in GitHub, not what's in
   the workspace's Git folder. Merged code reaches the next run on its own,
   and a branch checked out in the Git folder for testing can't reach the
