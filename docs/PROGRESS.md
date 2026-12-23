@@ -2,6 +2,92 @@
 
 Newest entry at the top. Every PR adds one.
 
+## 23/12/2026 · P1-E: weekly job and image metadata check
+
+- Added `databricks.yml`, a Databricks Asset Bundle with one job,
+  `finpipe weekly`: four notebook tasks, 01_bronze -> 02_silver -> 03_gold
+  -> 04_governance, each depending on the one before. Serverless, one
+  concurrent run, one retry per task after 5 minutes, 30 minute task
+  timeout, 2 hour job timeout, failure email to the user who deploys it.
+  Runs Sundays at 16:00 Australia/Brisbane. The `catalog` job parameter
+  reaches each notebook's widget.
+- The bundle names no host, token or email. The README's new "How it runs"
+  section gives both ways to create the job: `databricks bundle deploy`
+  after `databricks auth login` in the browser, or the Jobs UI.
+- `tests/test_job.py` (9 tests): the tasks form one chain in the run order
+  that the notebook headers and the README state, every task points at a
+  notebook in `notebooks/`, no task sets a cluster, and the retry, timeout,
+  schedule, concurrency, email and parameter settings. It also fails if a
+  host, token or email address appears in `databricks.yml`.
+- `scripts/image_metadata.py`: `--check` fails if a PNG in `docs/images`
+  has EXIF, XMP, text, a timestamp or any chunk outside a short list of
+  pixel and colour chunks, if it's palette or greyscale, or if a file isn't
+  a PNG. `--strip` drops those chunks without re-encoding. CI runs
+  `--check`. 13 tests, including one that the pixel data is unchanged
+  after stripping. The eight screenshots pass as they are.
+- PyYAML added as a dev dependency, to read `databricks.yml` in the tests.
+- **The job was created in the Jobs UI, not deployed from the bundle.**
+  The Databricks CLI install was flagged as untrusted, so it wasn't
+  installed. Settings in the UI: source Git provider (this repo, branch
+  `main`) with paths without `.py`, Notebook Environment on every task, 1
+  retry after 5 minutes, serverless auto-optimization off, and the schedule
+  moved to Sundays at 16:00 Brisbane time, so a failure email arrives when
+  I can act on it.
+- `databricks.yml`, the README's "How it runs" and DECISIONS now match the
+  UI job: `git_source` on `main`, `source: GIT` with paths like
+  `notebooks/01_bronze`, `disable_auto_optimization: true`, and the cron
+  `0 0 16 ? * SUN`. The file says it isn't deployed, and the README's
+  bundle deploy steps are gone. DECISIONS has two new sections: why the job
+  runs from GitHub, and why it was made in the UI.
+- `tests/test_job.py` now also checks the Git source, the paths,
+  auto-optimization and the 5 minute retry wait. `uv run pytest`: 247
+  passed.
+- Schedule corrected to Sundays at 16:00 Australia/Brisbane
+  (`0 0 16 ? * SUN`) in `databricks.yml`, the README, the schedule test and
+  DECISIONS: a failure email at 16:00 arrives when I can act on it.
+- `docs/DECISIONS.md` is now the interview study guide. Every entry has five
+  parts (Decision, Why, Alternatives considered, What would change at scale,
+  In an interview), and an index at the top lists every entry with a
+  one-line summary. The older entries gained the missing parts; their
+  decisions and facts are unchanged. CLAUDE.md rule 13 makes the format
+  required for every entry.
+- New DECISIONS entry, "Photon fallback in silver's window checks": on the
+  job's first run (23/12/2026) Databricks flagged silver's write with
+  "Rewrite the query to use photon-supported expressions for Window". 8,579
+  rows read, 8,191 written, 9.1 s wall-clock, 2.55 s task time, 54% of it in
+  Photon. Left as is at this size; the entry names the three window
+  expressions in the code and what I'd do at millions of rows.
+- First run of the job (manual, 23/12/2026): all four tasks green in about
+  2 minutes (bronze 40.7s, silver 32.5s, gold 30.6s, governance 14.3s).
+  Silver read 8,579 rows and wrote 8,191. The live job's trigger is now
+  Sunday 16:00 Australia/Brisbane.
+- Screenshots added to `docs/images/` and stripped with
+  `scripts/image_metadata.py --strip` (both had an `eXIf` chunk):
+  `job_run_timeline.png` in the README's "How it runs" and
+  `quarantine_summary.png` at the quarantine marker, and `lineage.png`
+  (bronze -> silver -> gold in Catalog Explorer) at the lineage marker. The
+  quarantine query leaves ABNs out.
+- The UI job has no task timeouts and no job parameter, so `databricks.yml`
+  dropped both (the notebooks' `catalog` widget defaults to `workspace`).
+  The 2 hour job timeout is what stops a hang. The tests, the README's
+  table and UI steps, and the DECISIONS retry entry match.
+- Confirmed in Databricks: max concurrent runs 1, failure email, 2 hour job
+  timeout, and a 10 minute run-duration warning, now also in
+  `databricks.yml` (`health` rule), the README and a DECISIONS entry, with a
+  test. The duration warning also sends an email
+  (`on_duration_warning_threshold_exceeded`). The job page shows the next
+  run as Sunday 16:00.
+- First run output: 01_bronze printed `skipped` for all 4 files; silver
+  8,191 and quarantine 388; the gold reconciliation was 12 x true (3 tables
+  x 4 departments); 04_governance printed `0 statement(s) to run` and
+  `ABN mask: on`.
+- Two DECISIONS entries from the first run: what `invalid_abn` found in the
+  Energy file (4 of the 5 invalid ABNs have 10 digits, and every Energy ABN
+  has thousands separators, so the department's spreadsheet stored them as
+  numbers), and the known gap that quarantine still holds raw ABNs in its
+  reason text and `_bronze_row`.
+- Next: check the first Sunday scheduled run, then P1-F.
+
 ## 23/12/2026 · P1-D: dashboard screenshots
 
 - Added the version 2 dashboard screenshots to `docs/images/`: the full
@@ -185,12 +271,38 @@ Newest entry at the top. Every PR adds one.
 - [x] P1-C · Gold: reporting tables + SQL dashboard queries (dashboard built by hand)
 - [x] P1-D · Unity Catalog comments, tags and grants as SQL (lineage
       screenshots still to add to the README)
-- [ ] P1-E · Deploy and schedule the job
+- [ ] P1-E · Deploy and schedule the job (job created in the UI; waiting
+      for the first run)
 - [ ] P1-F · README for reviewers (draft in P1-D)
 
 ## Lessons
 
 (newest first)
+
+### 23/12/2026 · P1-E
+
+- Photon, the engine Databricks serverless runs on, doesn't support every
+  expression. What it can't run falls back to the slower engine, and the
+  query details say so. The message names the operator (Window), not the
+  expression, so the query profile is where to find which one before
+  rewriting anything.
+- Thousands separators in an ID column mean the publisher's spreadsheet
+  stored it as a number. A strict format check on IDs finds export
+  problems like this at the source, where a lenient one would let a wrong
+  ID through.
+- An "Optimize query" suggestion made in the workspace skips the PR and the
+  tests, and with a Git-source job it wouldn't reach the scheduled run
+  either. Changes go through the repo.
+- A job with a Git source runs what's on `main` in GitHub, not what's in
+  the workspace's Git folder. Merged code reaches the next run on its own,
+  and a branch checked out in the Git folder for testing can't reach the
+  schedule.
+- A job's concurrent run limit is per job. Creating the same job twice, once
+  from the bundle and once in the UI, would let two runs overlap even with
+  the limit at 1. Pick one way and delete the other.
+- To strip metadata from a PNG without any risk to the image, don't decode
+  it. Dropping chunks leaves the pixel data byte for byte as it was, so no
+  setting can lower quality or switch to a palette.
 
 ### 22/12/2026 · P1-D follow-ups
 

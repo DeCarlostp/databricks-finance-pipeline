@@ -22,4 +22,6 @@ jobs:
       - run: uv sync
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      # Screenshots must carry no EXIF, XMP or text, and stay full colour
+      - run: uv run python scripts/image_metadata.py --check docs/images
       - run: uv run pytest

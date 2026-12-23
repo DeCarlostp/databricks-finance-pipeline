@@ -1,0 +1,111 @@
+# The weekly pipeline job, written as a Databricks Asset Bundle.
+#
+# The live job was created by hand in the Jobs UI, not deployed from this
+# file. This file records the same settings as code, and
+# tests/test_job.py checks them. Don't deploy it as well: that would make a
+# second copy of the job, and two copies could run at the same time.
+#
+# No host, token or user name is written here. If someone does deploy it,
+# the CLI takes those from their own login, and the failure email goes to
+# whoever deploys it.
+
+bundle:
+  name: finpipe
+
+# Only used if the bundle is deployed: it then syncs the repo's files, minus
+# what .gitignore lists (raw data among them) and these.
+sync:
+  exclude:
+    - docs/**
+    - tests/**
+    - scripts/**
+
+targets:
+  free:
+    default: true
+
+resources:
+  jobs:
+    finpipe_weekly:
+      name: finpipe weekly
+      description: >-
+        Runs the pipeline in order: 01_bronze -> 02_silver -> 03_gold ->
+        04_governance. Every notebook is safe to run again, so each task
+        gets one retry.
+      # Each run takes the notebooks from main on GitHub ("Git provider" in
+      # the UI), so a merged PR reaches the next run with no pull or deploy.
+      git_source:
+        git_url: https://github.com/DeCarlostp/databricks-finance-pipeline
+        git_provider: gitHub
+        git_branch: main
+      max_concurrent_runs: 1
+      # The whole run, retries included. One run takes a few minutes. No
+      # task sets its own timeout (none is set in the UI job), so this is
+      # what stops a run that hangs.
+      timeout_seconds: 7200
+      # A warning when a run passes 10 minutes. A normal run takes about 2,
+      # so this flags a slow run long before the 2 hour timeout stops it.
+      health:
+        rules:
+          - metric: RUN_DURATION_SECONDS
+            op: GREATER_THAN
+            value: 600
+      schedule:
+        # 16:00 every Sunday, so a failure email arrives when I can act on
+        # it. Brisbane has no daylight saving, so this is 16:00 all year.
+        quartz_cron_expression: "0 0 16 ? * SUN"
+        timezone_id: Australia/Brisbane
+        pause_status: UNPAUSED
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName}
+        # Sent when a run passes the 10 minute health rule above.
+        on_duration_warning_threshold_exceeded:
+          - ${workspace.current_user.userName}
+      # No job parameter (none is set in the UI job): each notebook's
+      # catalog widget defaults to workspace.
+      tags:
+        project: finpipe
+      # No cluster and no environment_key is set on any task, so every task
+      # runs on serverless compute with the environment pinned in its
+      # notebook's header ("Notebook Environment" in the UI). Paths are
+      # relative to the repo root, without .py. Serverless auto-optimization
+      # is off, so the one retry below is the only retry.
+      tasks:
+        - task_key: bronze
+          notebook_task:
+            notebook_path: notebooks/01_bronze
+            source: GIT
+          disable_auto_optimization: true
+          max_retries: 1
+          min_retry_interval_millis: 300000
+
+        - task_key: silver
+          depends_on:
+            - task_key: bronze
+          notebook_task:
+            notebook_path: notebooks/02_silver
+            source: GIT
+          disable_auto_optimization: true
+          max_retries: 1
+          min_retry_interval_millis: 300000
+
+        - task_key: gold
+          depends_on:
+            - task_key: silver
+          notebook_task:
+            notebook_path: notebooks/03_gold
+            source: GIT
+          disable_auto_optimization: true
+          max_retries: 1
+          min_retry_interval_millis: 300000
+
+        - task_key: governance
+          depends_on:
+            - task_key: gold
+          notebook_task:
+            notebook_path: notebooks/04_governance
+            source: GIT
+          disable_auto_optimization: true
+          max_retries: 1
+          min_retry_interval_millis: 300000

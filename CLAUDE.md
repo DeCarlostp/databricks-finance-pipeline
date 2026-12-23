@@ -80,6 +80,14 @@ uv run ruff check . && uv run ruff format --check .
     in the PR.
 12. Cost: Databricks Free Edition only. Never create anything in Google Cloud
     or any paid service for this project without asking first.
+13. `docs/DECISIONS.md` is the interview study guide. Every entry, new or
+    old, has these five parts, in this order, as bold run-in labels:
+    **Decision.** · **Why.** · **Alternatives considered.** ·
+    **What would change at scale.** · **In an interview.** (2-3 sentences
+    in the first person, how it would be explained out loud). The index at
+    the top lists every entry with a one-line summary: add a line for each
+    new entry and update the line when an entry changes. When adding the
+    missing parts to an older entry, don't change the decision or its facts.
 
 ## Working from a cloud/phone session
 

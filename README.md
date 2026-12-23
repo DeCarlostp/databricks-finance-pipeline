@@ -59,7 +59,7 @@ The transformations are plain Python functions in `src/finpipe/` that take
 and return DataFrames. The notebooks are thin wrappers around them, so the
 same code runs in Databricks and in the local tests.
 
-[SCREENSHOT: lineage graph from bronze to gold in Catalog Explorer]
+![Lineage graph in Databricks Catalog Explorer. Four bronze tables, contracts_environment, contracts_energy, contracts_police and contracts_housing, each with its own published columns, all feed silver.contracts (18 columns, from department to contract_value). silver.contracts feeds gold.spend_by_department_year (7 columns: department, financial_year, contracts, gross_value, credits, net_value, value_not_stated), which leads to a Consumers box. Each table shows its owner and the contains_sole_traders tag: true on bronze and silver, false on gold.](docs/images/lineage.png)
 
 ## Results
 
@@ -74,7 +74,11 @@ On the four source files:
 Every bronze row is in exactly one of silver or quarantine, and the silver
 notebook stops if a department's counts don't add up.
 
-[SCREENSHOT: quarantine table with rule and reason columns]
+![Quarantine summary from Databricks, one row per department and rule. Energy, invalid_abn, 5 rows: the supplier ABN is not 11 digits or fails the ATO checksum. Environment, duplicate_contract, 9 rows. Housing, duplicate_contract, 2 rows. Police, duplicate_contract, 372 rows. Each duplicate reason says every field matches another contract in that department and names the file whose first copy is kept in silver.](docs/images/quarantine_summary.png)
+
+The query behind this screenshot writes its own reason for `invalid_abn`, so
+no ABN appears in it. The stored `reason` and `_bronze_row` do hold the
+published ABN; see "Known gap" in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 **Gold reconciles to silver.** Net value across the four departments is
 $2,439,543,143.25. All three gold tables that split silver into groups add
@@ -195,8 +199,70 @@ In Databricks Free Edition:
    [`docs/DASHBOARD.md`](docs/DASHBOARD.md) explains the design and the
    build steps, with check values for every query.
 
-Scheduling these as a job comes in a later step. CI (GitHub Actions) runs
-ruff and the tests on every pull request.
+CI (GitHub Actions) runs ruff, the tests and the image metadata check on
+every pull request.
+
+## How it runs
+
+One Databricks job, `finpipe weekly`, runs the four notebooks as four tasks.
+Run order: 01_bronze -> 02_silver -> 03_gold -> 04_governance. Each task
+starts only when the one before it has succeeded, so a failure in silver
+leaves gold as it was.
+
+| Setting | Value |
+|---|---|
+| Source | Git provider: this repo on GitHub, branch `main` |
+| Schedule | Sundays at 16:00, Australia/Brisbane |
+| Compute | Serverless, Notebook Environment: each notebook's header sets its environment (4) |
+| Auto-optimization | Off, so a failed task is retried only as set below |
+| Retries | 1 per task, after 5 minutes |
+| Timeout | 2 hours for the whole run; no timeout per task |
+| Duration warning | Email when a run passes 10 minutes (a normal run takes about 2) |
+| Concurrent runs | 1 |
+| Failure email | The workspace user who creates the job |
+| Parameter | None: each notebook's `catalog` widget defaults to `workspace` |
+
+Each run takes the notebooks from `main` on GitHub, so a merged pull request
+reaches the next run without pulling the Git folder or deploying anything.
+
+The first run (manual, 23/12/2026) took about two minutes, with each task
+starting when the one before it finished:
+
+![Run timeline of the finpipe weekly job on 23/12/2026. Four green bars, one per task, each starting when the one before ends: bronze 40.7s, silver 32.5s, gold 30.6s, governance 14.3s. Silver has a hint marker, Databricks' Photon suggestion.](docs/images/job_run_timeline.png)
+
+I created the job in the Jobs UI. [`databricks.yml`](databricks.yml) holds
+the same settings as a Databricks Asset Bundle, and `tests/test_job.py`
+checks them: the tasks run in the order above, every task points at a
+notebook in `notebooks/`, and the source, schedule, retries and the other
+settings match the table. The bundle isn't deployed. Deploying it as well
+would make a second copy of the job, and the concurrent run limit only
+applies within one job, so the two copies could overlap. The reasons for
+these settings are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+New files still go into `/Volumes/workspace/bronze/landing` by hand. A week
+with no new files is fine: bronze skips the files it already has, and
+silver, gold and governance rebuild to the same result.
+
+To create the job in the Jobs UI:
+
+1. Jobs & Pipelines -> Create -> Job. Name it `finpipe weekly`.
+2. First task: name `bronze`, type Notebook, source Git provider. Link this
+   repo's GitHub URL with branch `main`, then enter the path
+   `notebooks/01_bronze` (no `.py`). Compute Serverless, environment
+   Notebook Environment.
+3. In the task's settings, set Retries to 1 with a 5 minute wait and turn
+   serverless auto-optimization off. Leave the task timeout empty.
+4. Add `silver` (02_silver), `gold` (03_gold) and `governance`
+   (04_governance) the same way, each with "Depends on" set to the task
+   before it.
+5. Job details: no job parameter is needed. Each notebook's `catalog`
+   widget defaults to `workspace`.
+6. Schedules & Triggers -> Add trigger -> Scheduled. Switch to the cron
+   syntax, enter `0 0 16 ? * SUN` and pick the Brisbane time zone.
+7. Advanced settings: Maximum concurrent runs 1, a 2 hour timeout, and a
+   duration warning at 10 minutes.
+8. Job notifications: add your email for Failure and for Duration warning.
+9. Click "Run now" and check that all four tasks succeed.
 
 ## Data and licence
 
@@ -215,11 +281,12 @@ this repo.
 ## Repo layout
 
 ```
+databricks.yml     the weekly job, as a Databricks Asset Bundle
 src/finpipe/       bronze.py, silver.py, gold.py, rules.py, schema.py, governance.py
 notebooks/         01_bronze, 02_silver, 03_gold, 04_governance
 sql/grants.sql     role design (not run)
 dashboards/        the dashboard's four queries
-scripts/           profile and check the real files locally
+scripts/           profile and check the real files locally; check image metadata
 tests/             pytest, local Spark, fixtures per layout
 docs/              PROGRESS.md (log and lessons), DECISIONS.md, SOURCES.md, DASHBOARD.md
 ```
