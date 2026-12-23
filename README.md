@@ -59,7 +59,7 @@ The transformations are plain Python functions in `src/finpipe/` that take
 and return DataFrames. The notebooks are thin wrappers around them, so the
 same code runs in Databricks and in the local tests.
 
-[SCREENSHOT: lineage graph from bronze to gold in Catalog Explorer]
+![Lineage graph in Databricks Catalog Explorer. Four bronze tables, contracts_environment, contracts_energy, contracts_police and contracts_housing, each with its own published columns, all feed silver.contracts (18 columns, from department to contract_value). silver.contracts feeds gold.spend_by_department_year (7 columns: department, financial_year, contracts, gross_value, credits, net_value, value_not_stated), which leads to a Consumers box. Each table shows its owner and the contains_sole_traders tag: true on bronze and silver, false on gold.](docs/images/lineage.png)
 
 ## Results
 

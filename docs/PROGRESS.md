@@ -64,14 +64,15 @@ Newest entry at the top. Every PR adds one.
 - Screenshots added to `docs/images/` and stripped with
   `scripts/image_metadata.py --strip` (both had an `eXIf` chunk):
   `job_run_timeline.png` in the README's "How it runs" and
-  `quarantine_summary.png` at the quarantine marker. The quarantine query
-  leaves ABNs out.
+  `quarantine_summary.png` at the quarantine marker, and `lineage.png`
+  (bronze -> silver -> gold in Catalog Explorer) at the lineage marker. The
+  quarantine query leaves ABNs out.
 - Two DECISIONS entries from the first run: what `invalid_abn` found in the
   Energy file (4 of the 5 invalid ABNs have 10 digits, and every Energy ABN
   has thousands separators, so the department's spreadsheet stored them as
   numbers), and the known gap that quarantine still holds raw ABNs in its
   reason text and `_bronze_row`.
-- Next: the lineage screenshot, check the first Sunday scheduled run, then P1-F.
+- Next: check the first Sunday scheduled run, then P1-F.
 
 ## 23/12/2026 · P1-D: dashboard screenshots
 
