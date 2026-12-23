@@ -124,6 +124,14 @@ def test_job_runs_weekly_on_sunday_at_four_pm_in_brisbane(job):
     assert (seconds, minutes) == ("0", "0")
 
 
+def test_run_duration_warning_at_ten_minutes_well_inside_the_timeout(job):
+    assert job["health"]["rules"] == [
+        {"metric": "RUN_DURATION_SECONDS", "op": "GREATER_THAN", "value": 600}
+    ]
+    # Normal runs take about 2 minutes; the warning comes long before the timeout.
+    assert 600 < job["timeout_seconds"]
+
+
 def test_one_run_at_a_time_and_failure_email_to_the_deployer(job):
     assert job["max_concurrent_runs"] == 1
     assert job["email_notifications"]["on_failure"] == [

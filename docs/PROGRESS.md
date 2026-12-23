@@ -71,6 +71,14 @@ Newest entry at the top. Every PR adds one.
   dropped both (the notebooks' `catalog` widget defaults to `workspace`).
   The 2 hour job timeout is what stops a hang. The tests, the README's
   table and UI steps, and the DECISIONS retry entry match.
+- Confirmed in Databricks: max concurrent runs 1, failure email, 2 hour job
+  timeout, and a 10 minute run-duration warning, now also in
+  `databricks.yml` (`health` rule), the README and a DECISIONS entry, with a
+  test. The job page shows the next run as Sunday 16:00.
+- First run output: 01_bronze printed `skipped` for all 4 files; silver
+  8,191 and quarantine 388; the gold reconciliation was 12 x true (3 tables
+  x 4 departments); 04_governance printed `0 statement(s) to run` and
+  `ABN mask: on`.
 - Two DECISIONS entries from the first run: what `invalid_abn` found in the
   Energy file (4 of the 5 invalid ABNs have 10 digits, and every Energy ABN
   has thousands separators, so the department's spreadsheet stored them as

@@ -43,6 +43,13 @@ resources:
       # task sets its own timeout (none is set in the UI job), so this is
       # what stops a run that hangs.
       timeout_seconds: 7200
+      # A warning when a run passes 10 minutes. A normal run takes about 2,
+      # so this flags a slow run long before the 2 hour timeout stops it.
+      health:
+        rules:
+          - metric: RUN_DURATION_SECONDS
+            op: GREATER_THAN
+            value: 600
       schedule:
         # 16:00 every Sunday, so a failure email arrives when I can act on
         # it. Brisbane has no daylight saving, so this is 16:00 all year.

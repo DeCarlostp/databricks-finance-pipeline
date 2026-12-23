@@ -217,6 +217,7 @@ leaves gold as it was.
 | Auto-optimization | Off, so a failed task is retried only as set below |
 | Retries | 1 per task, after 5 minutes |
 | Timeout | 2 hours for the whole run; no timeout per task |
+| Duration warning | When a run passes 10 minutes (a normal run takes about 2) |
 | Concurrent runs | 1 |
 | Failure email | The workspace user who creates the job |
 | Parameter | None: each notebook's `catalog` widget defaults to `workspace` |
@@ -258,7 +259,8 @@ To create the job in the Jobs UI:
    widget defaults to `workspace`.
 6. Schedules & Triggers -> Add trigger -> Scheduled. Switch to the cron
    syntax, enter `0 0 16 ? * SUN` and pick the Brisbane time zone.
-7. Advanced settings: Maximum concurrent runs 1, and a 2 hour timeout.
+7. Advanced settings: Maximum concurrent runs 1, a 2 hour timeout, and a
+   duration warning at 10 minutes.
 8. Job notifications: add your email for Failure.
 9. Click "Run now" and check that all four tasks succeed.
 

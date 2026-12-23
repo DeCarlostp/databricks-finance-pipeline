@@ -52,6 +52,7 @@ Job (P1-E)
 - [Why weekly, on Sunday at 16:00](#why-weekly-on-sunday-at-1600): sources change a few times a year; a failure email at 16:00 arrives when I can act on it.
 - [Why serverless](#why-serverless): the only compute on Free Edition, and it suits short weekly runs.
 - [Why one retry per task](#why-one-retry-per-task): one retry for platform hiccups, auto-optimization off so it's the only one; the 2 hour job timeout stops a hang.
+- [Why a 10-minute run-duration warning](#why-a-10-minute-run-duration-warning): a run five times longer than normal gets flagged, long before the 2 hour timeout.
 - [Why the job runs from GitHub](#why-the-job-runs-from-github): every run uses `main`, which only changes through a PR that passed CI.
 - [Why the job was made in the UI, not deployed from the bundle](#why-the-job-was-made-in-the-ui-not-deployed-from-the-bundle): the CLI install was flagged as untrusted; the bundle records the job as code.
 - [Why the bundle has no host and no email](#why-the-bundle-has-no-host-and-no-email): anyone can deploy it, and the repo holds nothing personal.
@@ -1134,6 +1135,34 @@ hours.
 More would mostly repeat a real data problem and delay the email. Retrying
 is only safe because every notebook is idempotent, and I turned
 auto-optimization off so the job does exactly what the config says.
+
+### Why a 10-minute run-duration warning
+
+**Decision.** The job has a duration warning at 10 minutes
+(`RUN_DURATION_SECONDS` greater than 600 in `databricks.yml`), on top of the
+2 hour job timeout.
+
+**Why.** A normal run takes about 2 minutes. No task has its own timeout, so
+without a warning, a run stuck in one task would go unnoticed until the 2
+hour timeout ended it. At 10 minutes a run has taken five times its usual
+length, which means something has changed: a much bigger file, compute that's
+slow to start, or a stuck task. The warning only flags the run; it doesn't stop
+it, so a slow run that's still doing real work can finish.
+
+**Alternatives considered.** A timeout on each task, which stops the run
+instead of flagging it, or a lower job timeout. Either would end a run that
+might have finished. A warning closer to 2 minutes would go off on ordinary
+variation in serverless start-up time.
+
+**What would change at scale.** The threshold would follow measured run
+times, for example a multiple of the usual duration, and each task would get
+its own timeout. The warning would go to a team channel and feed a record of
+run times, so a slow drift shows up before it becomes a failure.
+
+**In an interview.** A normal run takes about 2 minutes, so I set a warning at
+10 minutes, five times normal. It tells me something has changed long before
+the 2 hour timeout would stop the run, and it doesn't kill a run that's
+slow but still working.
 
 ### Why the job runs from GitHub
 
