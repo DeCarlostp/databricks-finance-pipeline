@@ -12,11 +12,6 @@
 bundle:
   name: finpipe
 
-variables:
-  catalog:
-    description: Unity Catalog catalog the pipeline reads and writes.
-    default: workspace
-
 # Only used if the bundle is deployed: it then syncs the repo's files, minus
 # what .gitignore lists (raw data among them) and these.
 sync:
@@ -44,7 +39,9 @@ resources:
         git_provider: gitHub
         git_branch: main
       max_concurrent_runs: 1
-      # The whole run, retries included. One run takes a few minutes.
+      # The whole run, retries included. One run takes a few minutes. No
+      # task sets its own timeout (none is set in the UI job), so this is
+      # what stops a run that hangs.
       timeout_seconds: 7200
       schedule:
         # 16:00 every Sunday, so a failure email arrives when I can act on
@@ -55,10 +52,8 @@ resources:
       email_notifications:
         on_failure:
           - ${workspace.current_user.userName}
-      # A job parameter is passed to the notebook widget of the same name.
-      parameters:
-        - name: catalog
-          default: ${var.catalog}
+      # No job parameter (none is set in the UI job): each notebook's
+      # catalog widget defaults to workspace.
       tags:
         project: finpipe
       # No cluster and no environment_key is set on any task, so every task
@@ -74,8 +69,6 @@ resources:
           disable_auto_optimization: true
           max_retries: 1
           min_retry_interval_millis: 300000
-          retry_on_timeout: false
-          timeout_seconds: 1800
 
         - task_key: silver
           depends_on:
@@ -86,8 +79,6 @@ resources:
           disable_auto_optimization: true
           max_retries: 1
           min_retry_interval_millis: 300000
-          retry_on_timeout: false
-          timeout_seconds: 1800
 
         - task_key: gold
           depends_on:
@@ -98,8 +89,6 @@ resources:
           disable_auto_optimization: true
           max_retries: 1
           min_retry_interval_millis: 300000
-          retry_on_timeout: false
-          timeout_seconds: 1800
 
         - task_key: governance
           depends_on:
@@ -110,5 +99,3 @@ resources:
           disable_auto_optimization: true
           max_retries: 1
           min_retry_interval_millis: 300000
-          retry_on_timeout: false
-          timeout_seconds: 1800

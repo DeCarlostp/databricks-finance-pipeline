@@ -67,6 +67,10 @@ Newest entry at the top. Every PR adds one.
   `quarantine_summary.png` at the quarantine marker, and `lineage.png`
   (bronze -> silver -> gold in Catalog Explorer) at the lineage marker. The
   quarantine query leaves ABNs out.
+- The UI job has no task timeouts and no job parameter, so `databricks.yml`
+  dropped both (the notebooks' `catalog` widget defaults to `workspace`).
+  The 2 hour job timeout is what stops a hang. The tests, the README's
+  table and UI steps, and the DECISIONS retry entry match.
 - Two DECISIONS entries from the first run: what `invalid_abn` found in the
   Energy file (4 of the 5 invalid ABNs have 10 digits, and every Energy ABN
   has thousands separators, so the department's spreadsheet stored them as

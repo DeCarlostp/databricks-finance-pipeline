@@ -89,7 +89,7 @@ def test_every_task_points_at_an_existing_notebook(job):
         assert path.read_text().startswith("# Databricks notebook source\n")
 
 
-def test_every_task_runs_on_serverless_with_one_retry_and_a_timeout(job):
+def test_every_task_runs_on_serverless_with_one_retry(job):
     cluster_keys = {"existing_cluster_id", "new_cluster", "job_cluster_key"}
     assert "job_clusters" not in job
     for task in job["tasks"]:
@@ -100,8 +100,9 @@ def test_every_task_runs_on_serverless_with_one_retry_and_a_timeout(job):
         assert task["min_retry_interval_millis"] == 5 * 60 * 1000, task["task_key"]
         # Auto-optimization off: the one retry above is the only retry.
         assert task["disable_auto_optimization"] is True, task["task_key"]
-        assert 0 < task["timeout_seconds"] <= 3600, task["task_key"]
-    assert job["timeout_seconds"] >= max(t["timeout_seconds"] for t in job["tasks"])
+        # As in the UI job: no task timeout, so the job timeout stops a hang.
+        assert "timeout_seconds" not in task, task["task_key"]
+    assert 0 < job["timeout_seconds"] <= 4 * 3600
 
 
 def test_job_runs_main_from_github(job):
@@ -130,11 +131,11 @@ def test_one_run_at_a_time_and_failure_email_to_the_deployer(job):
     ]
 
 
-def test_catalog_parameter_matches_the_notebook_widgets(bundle, job):
-    assert job["parameters"] == [{"name": "catalog", "default": "${var.catalog}"}]
-    default = bundle["variables"]["catalog"]["default"]
+def test_no_job_parameter_so_every_notebook_defaults_to_workspace(job):
+    # As in the UI job: no parameter, so each notebook's widget default is used.
+    assert "parameters" not in job
     for notebook in sorted((ROOT / "notebooks").glob("*.py")):
-        widget = f'dbutils.widgets.text("catalog", "{default}")'
+        widget = 'dbutils.widgets.text("catalog", "workspace")'
         assert widget in notebook.read_text(), notebook.name
 
 

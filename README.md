@@ -216,10 +216,10 @@ leaves gold as it was.
 | Compute | Serverless, Notebook Environment: each notebook's header sets its environment (4) |
 | Auto-optimization | Off, so a failed task is retried only as set below |
 | Retries | 1 per task, after 5 minutes |
-| Timeout | 30 minutes per task, 2 hours for the whole run |
+| Timeout | 2 hours for the whole run; no timeout per task |
 | Concurrent runs | 1 |
 | Failure email | The workspace user who creates the job |
-| Parameter | `catalog`, default `workspace`, passed to each notebook's widget |
+| Parameter | None: each notebook's `catalog` widget defaults to `workspace` |
 
 Each run takes the notebooks from `main` on GitHub, so a merged pull request
 reaches the next run without pulling the Git folder or deploying anything.
@@ -249,12 +249,13 @@ To create the job in the Jobs UI:
    repo's GitHub URL with branch `main`, then enter the path
    `notebooks/01_bronze` (no `.py`). Compute Serverless, environment
    Notebook Environment.
-3. In the task's settings, set Retries to 1 with a 5 minute wait, a 30 minute
-   timeout, and turn serverless auto-optimization off.
+3. In the task's settings, set Retries to 1 with a 5 minute wait and turn
+   serverless auto-optimization off. Leave the task timeout empty.
 4. Add `silver` (02_silver), `gold` (03_gold) and `governance`
    (04_governance) the same way, each with "Depends on" set to the task
    before it.
-5. Job details: add the job parameter `catalog` = `workspace`.
+5. Job details: no job parameter is needed. Each notebook's `catalog`
+   widget defaults to `workspace`.
 6. Schedules & Triggers -> Add trigger -> Scheduled. Switch to the cron
    syntax, enter `0 0 16 ? * SUN` and pick the Brisbane time zone.
 7. Advanced settings: Maximum concurrent runs 1, and a 2 hour timeout.

@@ -51,7 +51,7 @@ Job (P1-E)
 
 - [Why weekly, on Sunday at 16:00](#why-weekly-on-sunday-at-1600): sources change a few times a year; a failure email at 16:00 arrives when I can act on it.
 - [Why serverless](#why-serverless): the only compute on Free Edition, and it suits short weekly runs.
-- [Why one retry per task](#why-one-retry-per-task): one retry for platform hiccups, auto-optimization off so it's the only one.
+- [Why one retry per task](#why-one-retry-per-task): one retry for platform hiccups, auto-optimization off so it's the only one; the 2 hour job timeout stops a hang.
 - [Why the job runs from GitHub](#why-the-job-runs-from-github): every run uses `main`, which only changes through a PR that passed CI.
 - [Why the job was made in the UI, not deployed from the bundle](#why-the-job-was-made-in-the-ui-not-deployed-from-the-bundle): the CLI install was flagged as untrusted; the bundle records the job as code.
 - [Why the bundle has no host and no email](#why-the-bundle-has-no-host-and-no-email): anyone can deploy it, and the repo holds nothing personal.
@@ -1096,8 +1096,9 @@ interactive run behave the same.
 
 ### Why one retry per task
 
-**Decision.** Each task gets one retry after 5 minutes, timeouts aren't
-retried, and serverless auto-optimization is off.
+**Decision.** Each task gets one retry after 5 minutes, and serverless
+auto-optimization is off. No task has its own timeout; the 2 hour job
+timeout stops a run that hangs.
 
 **Why.** Serverless runs can fail for reasons that have nothing to do with
 the code, such as compute that doesn't start in time. One retry after 5
@@ -1107,23 +1108,27 @@ email that says so.
 
 A retry is safe because every notebook is safe to run twice. Bronze skips
 files it has already loaded, a Delta append either commits or doesn't, and
-silver, gold and governance rebuild from what's upstream. Timeouts aren't
-retried (`retry_on_timeout: false`): a run that takes 30 minutes on 8,579
-rows is stuck, and running it again would be stuck too.
+silver, gold and governance rebuild from what's upstream.
 
 Serverless auto-optimization is off. Left on, Databricks can retry a
 failed task by itself, on top of the retry set here. With it off, the job
 does exactly what this file and the README say: one retry, then the email.
 
-A run normally takes a few minutes. The 30 minute task timeout and 2 hour
-job timeout leave a lot of room while still stopping a run that hangs.
+The first run took about 2 minutes, with tasks between 14.3 and 40.7
+seconds. The UI job has no task timeouts, so the 2 hour job timeout is what
+stops a run that hangs, retries included. It leaves a lot of room.
 
 **Alternatives considered.** No retries, three or more retries, or leaving
-auto-optimization on and letting Databricks decide.
+auto-optimization on and letting Databricks decide. The first version of
+`databricks.yml` also gave each task a 30 minute timeout with no retry on
+timeout. The UI job doesn't set task timeouts, so the file no longer does
+either.
 
 **What would change at scale.** Retries per task, by what fails: more for a
 task that reads from a flaky outside source, none for one that isn't safe
-to run twice. Timeouts would follow measured run times.
+to run twice. Each task would get a timeout based on its measured run
+times, so a stuck task fails in minutes instead of holding the run for two
+hours.
 
 **In an interview.** One retry covers the platform failing to start compute.
 More would mostly repeat a real data problem and delay the email. Retrying
@@ -1169,7 +1174,10 @@ check it. A deployed copy next to the UI job would be a second job, and two
 jobs can run at the same time even with a limit of one concurrent run each.
 
 If the job changes in the UI, `databricks.yml` and the README's "How it
-runs" table change in the same pull request.
+runs" table change in the same pull request. That happened once already
+(23/12/2026): the UI job has no task timeouts and no job parameter, so the
+file dropped both. Each notebook's `catalog` widget defaults to
+`workspace`, which is what the parameter would have passed.
 
 **Alternatives considered.** Installing the CLI anyway, or creating the job
 in the UI and also deploying the bundle.
