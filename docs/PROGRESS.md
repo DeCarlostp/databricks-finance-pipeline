@@ -9,12 +9,12 @@ Newest entry at the top. Every PR adds one.
   -> 04_governance, each depending on the one before. Serverless, one
   concurrent run, one retry per task after 5 minutes, 30 minute task
   timeout, 2 hour job timeout, failure email to the user who deploys it.
-  Runs Sundays at 04:00 Australia/Brisbane. The `catalog` job parameter
+  Runs Sundays at 10:00 Australia/Brisbane. The `catalog` job parameter
   reaches each notebook's widget.
 - The bundle names no host, token or email. The README's new "How it runs"
   section gives both ways to create the job: `databricks bundle deploy`
   after `databricks auth login` in the browser, or the Jobs UI.
-- `tests/test_job.py` (8 tests): the tasks form one chain in the run order
+- `tests/test_job.py` (9 tests): the tasks form one chain in the run order
   that the notebook headers and the README state, every task points at a
   notebook in `notebooks/`, no task sets a cluster, and the retry, timeout,
   schedule, concurrency, email and parameter settings. It also fails if a
@@ -26,8 +26,23 @@ Newest entry at the top. Every PR adds one.
   `--check`. 13 tests, including one that the pixel data is unchanged
   after stripping. The eight screenshots pass as they are.
 - PyYAML added as a dev dependency, to read `databricks.yml` in the tests.
-- Not run in Databricks yet: the job still has to be created and
-  test-run (checklist in the PR).
+- **The job was created in the Jobs UI, not deployed from the bundle.**
+  The Databricks CLI install was flagged as untrusted, so it wasn't
+  installed. Settings in the UI: source Git provider (this repo, branch
+  `main`) with paths without `.py`, Notebook Environment on every task, 1
+  retry after 5 minutes, serverless auto-optimization off, and the schedule
+  moved to Sundays at 10:00 Brisbane time, so a failure email arrives at a
+  sensible time.
+- `databricks.yml`, the README's "How it runs" and DECISIONS now match the
+  UI job: `git_source` on `main`, `source: GIT` with paths like
+  `notebooks/01_bronze`, `disable_auto_optimization: true`, and the cron
+  `0 0 10 ? * SUN`. The file says it isn't deployed, and the README's
+  bundle deploy steps are gone. DECISIONS has two new sections: why the job
+  runs from GitHub, and why it was made in the UI.
+- `tests/test_job.py` now also checks the Git source, the paths,
+  auto-optimization and the 5 minute retry wait. `uv run pytest`: 247
+  passed.
+- The first run's results are still to come.
 - Next: create the job and record the first scheduled run, then P1-F.
 
 ## 23/12/2026 · P1-D: dashboard screenshots
@@ -213,8 +228,8 @@ Newest entry at the top. Every PR adds one.
 - [x] P1-C · Gold: reporting tables + SQL dashboard queries (dashboard built by hand)
 - [x] P1-D · Unity Catalog comments, tags and grants as SQL (lineage
       screenshots still to add to the README)
-- [ ] P1-E · Deploy and schedule the job (bundle and tests done; job not
-      created yet)
+- [ ] P1-E · Deploy and schedule the job (job created in the UI; waiting
+      for the first run)
 - [ ] P1-F · README for reviewers (draft in P1-D)
 
 ## Lessons
@@ -223,6 +238,10 @@ Newest entry at the top. Every PR adds one.
 
 ### 23/12/2026 · P1-E
 
+- A job with a Git source runs what's on `main` in GitHub, not what's in
+  the workspace's Git folder. Merged code reaches the next run on its own,
+  and a branch checked out in the Git folder for testing can't reach the
+  schedule.
 - A job's concurrent run limit is per job. Creating the same job twice, once
   from the bundle and once in the UI, would let two runs overlap even with
   the limit at 1. Pick one way and delete the other.

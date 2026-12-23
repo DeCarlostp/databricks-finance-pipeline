@@ -1,9 +1,13 @@
-# Databricks Asset Bundle for the weekly pipeline job.
+# The weekly pipeline job, written as a Databricks Asset Bundle.
 #
-# Deploy after logging in yourself with `databricks auth login` (see the
-# README, "How it runs"). No host, token or user name is written here: the
-# CLI takes them from your login profile, and the failure email goes to
-# whoever deploys the bundle.
+# The live job was created by hand in the Jobs UI, not deployed from this
+# file. This file records the same settings as code, and
+# tests/test_job.py checks them. Don't deploy it as well: that would make a
+# second copy of the job, and two copies could run at the same time.
+#
+# No host, token or user name is written here. If someone does deploy it,
+# the CLI takes those from their own login, and the failure email goes to
+# whoever deploys it.
 
 bundle:
   name: finpipe
@@ -13,8 +17,8 @@ variables:
     description: Unity Catalog catalog the pipeline reads and writes.
     default: workspace
 
-# The bundle syncs the repo's files, minus what .gitignore lists (raw data
-# among them) and these, which the notebooks don't need at run time.
+# Only used if the bundle is deployed: it then syncs the repo's files, minus
+# what .gitignore lists (raw data among them) and these.
 sync:
   exclude:
     - docs/**
@@ -33,13 +37,19 @@ resources:
         Runs the pipeline in order: 01_bronze -> 02_silver -> 03_gold ->
         04_governance. Every notebook is safe to run again, so each task
         gets one retry.
+      # Each run takes the notebooks from main on GitHub ("Git provider" in
+      # the UI), so a merged PR reaches the next run with no pull or deploy.
+      git_source:
+        git_url: https://github.com/DeCarlostp/databricks-finance-pipeline
+        git_provider: gitHub
+        git_branch: main
       max_concurrent_runs: 1
       # The whole run, retries included. One run takes a few minutes.
       timeout_seconds: 7200
       schedule:
-        # 04:00 every Sunday. Brisbane has no daylight saving, so this is
-        # 04:00 all year.
-        quartz_cron_expression: "0 0 4 ? * SUN"
+        # 10:00 every Sunday, so a failure email arrives at a sensible
+        # hour. Brisbane has no daylight saving, so this is 10:00 all year.
+        quartz_cron_expression: "0 0 10 ? * SUN"
         timezone_id: Australia/Brisbane
         pause_status: UNPAUSED
       email_notifications:
@@ -51,12 +61,17 @@ resources:
           default: ${var.catalog}
       tags:
         project: finpipe
-      # No cluster is set on any task, so every task runs on serverless
-      # compute, with the environment pinned in each notebook's header.
+      # No cluster and no environment_key is set on any task, so every task
+      # runs on serverless compute with the environment pinned in its
+      # notebook's header ("Notebook Environment" in the UI). Paths are
+      # relative to the repo root, without .py. Serverless auto-optimization
+      # is off, so the one retry below is the only retry.
       tasks:
         - task_key: bronze
           notebook_task:
-            notebook_path: ./notebooks/01_bronze.py
+            notebook_path: notebooks/01_bronze
+            source: GIT
+          disable_auto_optimization: true
           max_retries: 1
           min_retry_interval_millis: 300000
           retry_on_timeout: false
@@ -66,7 +81,9 @@ resources:
           depends_on:
             - task_key: bronze
           notebook_task:
-            notebook_path: ./notebooks/02_silver.py
+            notebook_path: notebooks/02_silver
+            source: GIT
+          disable_auto_optimization: true
           max_retries: 1
           min_retry_interval_millis: 300000
           retry_on_timeout: false
@@ -76,7 +93,9 @@ resources:
           depends_on:
             - task_key: silver
           notebook_task:
-            notebook_path: ./notebooks/03_gold.py
+            notebook_path: notebooks/03_gold
+            source: GIT
+          disable_auto_optimization: true
           max_retries: 1
           min_retry_interval_millis: 300000
           retry_on_timeout: false
@@ -86,7 +105,9 @@ resources:
           depends_on:
             - task_key: gold
           notebook_task:
-            notebook_path: ./notebooks/04_governance.py
+            notebook_path: notebooks/04_governance
+            source: GIT
+          disable_auto_optimization: true
           max_retries: 1
           min_retry_interval_millis: 300000
           retry_on_timeout: false

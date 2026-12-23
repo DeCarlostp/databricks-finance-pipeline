@@ -535,24 +535,25 @@ gave the check values in DASHBOARD.md.
 
 ## Job (P1-E)
 
-### Why weekly, on Sunday morning
+### Why weekly, on Sunday at 10:00
 
 The sources don't change often. Departments publish contract disclosure
 reports a few times a year, and new files are uploaded to the landing volume
 by hand. A daily run would rebuild the same tables six days out of seven.
 With a weekly run, a file uploaded during the week reaches gold on Sunday.
 
-Early on a Sunday morning, the dashboard is least likely to be in use. The time zone is
+The run is at 10:00, not early in the morning, so a failure email arrives
+at a sensible time, when I'm likely to see it. The time zone is
 `Australia/Brisbane`, not UTC, so the schedule reads as local time. Brisbane
-has no daylight saving, so the run stays at 04:00 all year.
+has no daylight saving, so the run stays at 10:00 all year.
 
 ### Why serverless
 
 Free Edition only offers serverless compute, so there's no cluster to
 choose. It suits four short notebooks that run once a week and sit idle in
-between. No task sets a cluster or an `environment_key`: a
-notebook task on serverless uses the environment in the notebook's own
-header, the one place it's pinned (see "Why the environment is pinned in
+between. Every task uses Notebook Environment, so no task sets a cluster or an
+`environment_key`: a notebook task on serverless uses the environment in the
+notebook's own header, the one place it's pinned (see "Why the environment is pinned in
 each notebook's header"). The job and the interactive runs use the same
 environment.
 
@@ -570,8 +571,37 @@ silver, gold and governance rebuild from what's upstream. Timeouts aren't
 retried (`retry_on_timeout: false`): a run that takes 30 minutes on 8,579
 rows is stuck, and running it again would be stuck too.
 
+Serverless auto-optimization is off. Left on, Databricks can retry a
+failed task by itself, on top of the retry set here. With it off, the job
+does exactly what this file and the README say: one retry, then the email.
+
 A run normally takes a few minutes. The 30 minute task timeout and 2 hour
 job timeout leave a lot of room while still stopping a run that hangs.
+
+### Why the job runs from GitHub
+
+Each task's source is Git provider: every run checks out `main` from GitHub
+and runs the notebooks from there. Only code that went through a pull
+request and passed CI reaches `main`, so the scheduled run only uses code
+that passed CI. A merged change reaches the next run on its own. With
+Workspace as the source, the job would run whatever the Git folder held,
+which could be an old pull or a branch checked out for testing.
+
+With a Git source, notebook paths are relative to the repo root and leave
+out `.py` (`notebooks/01_bronze`).
+
+### Why the job was made in the UI, not deployed from the bundle
+
+The plan was to deploy `databricks.yml` with the Databricks CLI, but its
+install was flagged as untrusted. I didn't install it and created the job
+in the Jobs UI instead. `databricks.yml`
+still records the same settings, so the job is written down as code and
+`tests/test_job.py` can check it. It isn't deployed. A deployed copy next
+to the UI job would be a second job, and two jobs can run at the same time
+even with a limit of one concurrent run each.
+
+If the job changes in the UI, `databricks.yml` and the README's "How it
+runs" table change in the same pull request.
 
 ### Why the bundle has no host and no email
 

@@ -59,7 +59,7 @@ def run_order(tasks: list[dict]) -> list[dict]:
 
 
 def notebook_name(task: dict) -> str:
-    return Path(task["notebook_task"]["notebook_path"]).stem
+    return Path(task["notebook_task"]["notebook_path"]).name
 
 
 def test_notebook_headers_and_readme_agree_on_the_order():
@@ -78,7 +78,12 @@ def test_job_runs_the_notebooks_in_the_documented_order(job):
 
 def test_every_task_points_at_an_existing_notebook(job):
     for task in job["tasks"]:
-        path = (BUNDLE.parent / task["notebook_task"]["notebook_path"]).resolve()
+        notebook = task["notebook_task"]
+        # Git source: the path is relative to the repo root, without .py.
+        assert notebook["source"] == "GIT", task["task_key"]
+        assert not notebook["notebook_path"].endswith(".py"), task["task_key"]
+        assert not notebook["notebook_path"].startswith(("/", "./")), task["task_key"]
+        path = (ROOT / f"{notebook['notebook_path']}.py").resolve()
         assert path.is_file(), f"{task['task_key']}: {path} does not exist"
         assert path.parent == ROOT / "notebooks", task["task_key"]
         assert path.read_text().startswith("# Databricks notebook source\n")
@@ -92,11 +97,21 @@ def test_every_task_runs_on_serverless_with_one_retry_and_a_timeout(job):
         # Notebooks take their environment from their own header.
         assert "environment_key" not in task, task["task_key"]
         assert task["max_retries"] == 1, task["task_key"]
+        assert task["min_retry_interval_millis"] == 5 * 60 * 1000, task["task_key"]
+        # Auto-optimization off: the one retry above is the only retry.
+        assert task["disable_auto_optimization"] is True, task["task_key"]
         assert 0 < task["timeout_seconds"] <= 3600, task["task_key"]
     assert job["timeout_seconds"] >= max(t["timeout_seconds"] for t in job["tasks"])
 
 
-def test_job_runs_weekly_on_sunday_morning_in_brisbane(job):
+def test_job_runs_main_from_github(job):
+    git = job["git_source"]
+    assert git["git_provider"] == "gitHub"
+    assert git["git_branch"] == "main"
+    assert git["git_url"] == "https://github.com/DeCarlostp/databricks-finance-pipeline"
+
+
+def test_job_runs_weekly_on_sunday_at_ten_in_brisbane(job):
     schedule = job["schedule"]
     assert schedule["timezone_id"] == "Australia/Brisbane"
     assert schedule["pause_status"] == "UNPAUSED"
@@ -104,7 +119,7 @@ def test_job_runs_weekly_on_sunday_morning_in_brisbane(job):
         "quartz_cron_expression"
     ].split()
     assert (day, month, weekday) == ("?", "*", "SUN")
-    assert int(hour) < 7, "early morning"
+    assert hour == "10", "10:00, so a failure email arrives at a sensible hour"
     assert (seconds, minutes) == ("0", "0")
 
 

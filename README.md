@@ -207,62 +207,50 @@ leaves gold as it was.
 
 | Setting | Value |
 |---|---|
-| Schedule | Sundays at 04:00, Australia/Brisbane |
-| Compute | Serverless. Each notebook's header sets its environment (4) |
+| Source | Git provider: this repo on GitHub, branch `main` |
+| Schedule | Sundays at 10:00, Australia/Brisbane |
+| Compute | Serverless, Notebook Environment: each notebook's header sets its environment (4) |
+| Auto-optimization | Off, so a failed task is retried only as set below |
 | Retries | 1 per task, after 5 minutes |
 | Timeout | 30 minutes per task, 2 hours for the whole run |
 | Concurrent runs | 1 |
-| Failure email | The workspace user who deploys or creates the job |
+| Failure email | The workspace user who creates the job |
 | Parameter | `catalog`, default `workspace`, passed to each notebook's widget |
 
-The job is defined in [`databricks.yml`](databricks.yml), a Databricks Asset
-Bundle. `tests/test_job.py` checks that its tasks run in the order above
-and that every task points at a notebook in `notebooks/`. The reasons for
-the schedule, the compute and the retry are in
-[`docs/DECISIONS.md`](docs/DECISIONS.md).
+Each run takes the notebooks from `main` on GitHub, so a merged pull request
+reaches the next run without pulling the Git folder or deploying anything.
+
+I created the job in the Jobs UI. [`databricks.yml`](databricks.yml) holds
+the same settings as a Databricks Asset Bundle, and `tests/test_job.py`
+checks them: the tasks run in the order above, every task points at a
+notebook in `notebooks/`, and the source, schedule, retries and the other
+settings match the table. The bundle isn't deployed. Deploying it as well
+would make a second copy of the job, and the concurrent run limit only
+applies within one job, so the two copies could overlap. The reasons for
+these settings are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 New files still go into `/Volumes/workspace/bronze/landing` by hand. A week
 with no new files is fine: bronze skips the files it already has, and
 silver, gold and governance rebuild to the same result.
 
-Create the job one of two ways. Use only one: the concurrent run limit is
-per job, so two copies of the job could run at the same time.
+To create the job in the Jobs UI:
 
-**(a) Deploy the bundle.** Free Edition may refuse this; if it does, use (b).
-
-1. Install the Databricks CLI: `brew tap databricks/tap && brew install databricks`.
-2. Log in yourself: `databricks auth login --host <your workspace URL>`. It
-   opens the browser and keeps the login in your home folder, outside this
-   repo. Don't paste a token anywhere.
-3. From the repo root: `databricks bundle validate`, then
-   `databricks bundle deploy`. If you named the login profile, add
-   `-p <profile>` to each command.
-4. Test it: `databricks bundle run finpipe_weekly`, or "Run now" on the job
-   in Jobs & Pipelines.
-
-The bundle deploys a copy of `notebooks/` and `src/` to your workspace
-folder, and the job runs that copy. After merging a change, deploy again.
-
-**(b) Create it in the Jobs UI.**
-
-1. Pull `main` in the Git folder.
-2. Jobs & Pipelines -> Create -> Job. Name it `finpipe weekly`.
-3. First task: name `bronze`, type Notebook, source Workspace, path
-   `notebooks/01_bronze` in the Git folder, compute Serverless. Under the
-   task's settings set Retries to 1 with a 5 minute wait, and a 30 minute
-   timeout.
+1. Jobs & Pipelines -> Create -> Job. Name it `finpipe weekly`.
+2. First task: name `bronze`, type Notebook, source Git provider. Link this
+   repo's GitHub URL with branch `main`, then enter the path
+   `notebooks/01_bronze` (no `.py`). Compute Serverless, environment
+   Notebook Environment.
+3. In the task's settings, set Retries to 1 with a 5 minute wait, a 30 minute
+   timeout, and turn serverless auto-optimization off.
 4. Add `silver` (02_silver), `gold` (03_gold) and `governance`
    (04_governance) the same way, each with "Depends on" set to the task
    before it.
 5. Job details: add the job parameter `catalog` = `workspace`.
 6. Schedules & Triggers -> Add trigger -> Scheduled. Switch to the cron
-   syntax, enter `0 0 4 ? * SUN` and pick the Brisbane time zone.
+   syntax, enter `0 0 10 ? * SUN` and pick the Brisbane time zone.
 7. Advanced settings: Maximum concurrent runs 1, and a 2 hour timeout.
 8. Job notifications: add your email for Failure.
-9. Click "Run now" and check all four tasks succeed.
-
-This job runs the Git folder's notebooks, so pulling the Git folder updates
-it.
+9. Click "Run now" and check that all four tasks succeed.
 
 ## Data and licence
 
