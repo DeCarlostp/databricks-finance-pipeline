@@ -57,6 +57,8 @@ Job (P1-E)
 - [Why the bundle has no host and no email](#why-the-bundle-has-no-host-and-no-email): anyone can deploy it, and the repo holds nothing personal.
 - [Why images are stripped chunk by chunk](#why-images-are-stripped-chunk-by-chunk): drop metadata chunks without re-encoding, so pixels can't change.
 - [Photon fallback in silver's window checks](#photon-fallback-in-silvers-window-checks): Databricks flagged silver's window expressions; at 8,579 rows it's left as is.
+- [What invalid_abn found in the Energy file](#what-invalid_abn-found-in-the-energy-file): the 5 bad ABNs come from a spreadsheet that stored ABNs as numbers, so they stay in quarantine.
+- [Known gap: raw ABNs in quarantine](#known-gap-raw-abns-in-quarantine): the mask covers `silver.contracts` only; grants keep analysts away from quarantine.
 
 ## Bronze (P1-A)
 
@@ -1299,3 +1301,74 @@ wrote down the likely cause and left code with good tests alone. At millions
 of rows I'd find the exact expression in the query profile, rewrite it in a
 branch with the tests, and measure before and after, instead of pressing the
 AI optimize button and changing the job outside review.
+
+### What invalid_abn found in the Energy file
+
+**Decision.** `invalid_abn` stays an error. The 5 Energy rows it caught stay
+in quarantine; silver doesn't try to repair their ABNs.
+
+**Why.** On the job's first run, the quarantine summary showed 5 Energy rows
+under `invalid_abn`. A count of their shapes in the raw file (digits only,
+no values) shows what happened at the source:
+
+| Energy ABNs | Rows |
+|---|---|
+| Filled | 136 |
+| 11 digits, pass the ATO checksum | 131 |
+| 11 digits, fail the checksum | 1 |
+| 10 digits | 4 |
+
+Every filled ABN is written with thousands separators, like `99,999,999,999`.
+That's how a spreadsheet shows a number, not an identifier, so the
+department's spreadsheet stored the ABN column as numbers. Four of the
+invalid ones have only 10 digits, which no real ABN has. The file doesn't
+say which digit is missing. `invalid_abn` caught a problem in the
+department's export, and the 131 that pass are the 131 the column mask
+shows as masked.
+
+**Alternatives considered.** Padding a 10-digit value to 11, or guessing the
+missing digit until the checksum passes. Either would give an ABN that looks
+right and may belong to someone else. Downgrading the rule to a warning
+would let those values into silver, where something could join on them.
+
+**What would change at scale.** Quarantine reasons would go back to the
+publisher as a regular report, with a request to export ABNs as text. A
+count of `invalid_abn` per source on each run would show when a new file
+brings the problem back.
+
+**In an interview.** The ABN check quarantined five Energy rows, and when I
+looked at their shape, four had only ten digits and every ABN in the file had
+thousands separators. That told me the department's spreadsheet had stored
+ABNs as numbers, so the problem was in their export, not in my pipeline. I
+didn't guess the missing digits, because a guessed ABN could match a
+different business.
+
+### Known gap: raw ABNs in quarantine
+
+**Decision.** For now, `silver.contracts_quarantine` keeps the published
+ABNs, in its reason text and `_bronze_row` as well as its ABN columns. The
+grants keep analysts away from it.
+
+**Why.** The column mask covers `silver.contracts.supplier_abn` only (see
+"The column mask on supplier_abn"). In quarantine, the `invalid_abn` reason
+quotes the ABN as published, and `_bronze_row` holds the whole published
+row, ABN included. Analysts have no grant on bronze or silver, so they can't
+reach either table. The gap is contained by the access design, not closed.
+The quarantine screenshot in the README comes from a query that writes its
+own reason and leaves the ABN out.
+
+**Alternatives considered.** Masking every ABN-bearing column in quarantine
+now, or taking the ABN out of the reason text now. With one user and no
+analyst groups on Free Edition, neither changes who can see an ABN today,
+and the reason text is what someone fixing the source needs to read.
+
+**What would change at scale.** Reason text would describe the problem
+without quoting the value ("10 digits" instead of the number itself), and
+`_bronze_row` and the quarantine ABN columns would get masks like
+`supplier_abn` in silver. A rule that every column tagged as personal has a
+mask would catch the next one.
+
+**In an interview.** My mask covers the ABN column in silver, but quarantine
+still holds raw ABNs in the reason text and the copy of the raw row. Today
+that's contained, because analysts can't read silver at all. At scale I'd
+keep values out of reason messages and mask the raw-row column too.

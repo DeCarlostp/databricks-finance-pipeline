@@ -57,8 +57,21 @@ Newest entry at the top. Every PR adds one.
   rows read, 8,191 written, 9.1 s wall-clock, 2.55 s task time, 54% of it in
   Photon. Left as is at this size; the entry names the three window
   expressions in the code and what I'd do at millions of rows.
-- The rest of the first run's results are still to come.
-- Next: create the job and record the first scheduled run, then P1-F.
+- First run of the job (manual, 23/12/2026): all four tasks green in about
+  2 minutes (bronze 40.7s, silver 32.5s, gold 30.6s, governance 14.3s).
+  Silver read 8,579 rows and wrote 8,191. The live job's trigger is now
+  Sunday 16:00 Australia/Brisbane.
+- Screenshots added to `docs/images/` and stripped with
+  `scripts/image_metadata.py --strip` (both had an `eXIf` chunk):
+  `job_run_timeline.png` in the README's "How it runs" and
+  `quarantine_summary.png` at the quarantine marker. The quarantine query
+  leaves ABNs out.
+- Two DECISIONS entries from the first run: what `invalid_abn` found in the
+  Energy file (4 of the 5 invalid ABNs have 10 digits, and every Energy ABN
+  has thousands separators, so the department's spreadsheet stored them as
+  numbers), and the known gap that quarantine still holds raw ABNs in its
+  reason text and `_bronze_row`.
+- Next: the lineage screenshot, check the first Sunday scheduled run, then P1-F.
 
 ## 23/12/2026 · P1-D: dashboard screenshots
 
@@ -258,6 +271,10 @@ Newest entry at the top. Every PR adds one.
   query details say so. The message names the operator (Window), not the
   expression, so the query profile is where to find which one before
   rewriting anything.
+- Thousands separators in an ID column mean the publisher's spreadsheet
+  stored it as a number. A strict format check on IDs finds export
+  problems like this at the source, where a lenient one would let a wrong
+  ID through.
 - An "Optimize query" suggestion made in the workspace skips the PR and the
   tests, and with a Git-source job it wouldn't reach the scheduled run
   either. Changes go through the repo.

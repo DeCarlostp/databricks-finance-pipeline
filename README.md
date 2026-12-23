@@ -74,7 +74,11 @@ On the four source files:
 Every bronze row is in exactly one of silver or quarantine, and the silver
 notebook stops if a department's counts don't add up.
 
-[SCREENSHOT: quarantine table with rule and reason columns]
+![Quarantine summary from Databricks, one row per department and rule. Energy, invalid_abn, 5 rows: the supplier ABN is not 11 digits or fails the ATO checksum. Environment, duplicate_contract, 9 rows. Housing, duplicate_contract, 2 rows. Police, duplicate_contract, 372 rows. Each duplicate reason says every field matches another contract in that department and names the file whose first copy is kept in silver.](docs/images/quarantine_summary.png)
+
+The query behind this screenshot writes its own reason for `invalid_abn`, so
+no ABN appears in it. The stored `reason` and `_bronze_row` do hold the
+published ABN; see "Known gap" in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 **Gold reconciles to silver.** Net value across the four departments is
 $2,439,543,143.25. All three gold tables that split silver into groups add
@@ -219,6 +223,11 @@ leaves gold as it was.
 
 Each run takes the notebooks from `main` on GitHub, so a merged pull request
 reaches the next run without pulling the Git folder or deploying anything.
+
+The first run (manual, 23/12/2026) took about two minutes, with each task
+starting when the one before it finished:
+
+![Run timeline of the finpipe weekly job on 23/12/2026. Four green bars, one per task, each starting when the one before ends: bronze 40.7s, silver 32.5s, gold 30.6s, governance 14.3s. Silver has a hint marker, Databricks' Photon suggestion.](docs/images/job_run_timeline.png)
 
 I created the job in the Jobs UI. [`databricks.yml`](databricks.yml) holds
 the same settings as a Databricks Asset Bundle, and `tests/test_job.py`
